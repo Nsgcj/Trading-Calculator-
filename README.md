@@ -40,6 +40,12 @@ Conservative slippage stress is shown separately. Models may miss gaps, stop rej
 5. Review the applied tick and order rules. Use the account’s quote currency conversion, fees and spread for any values the public contract feed does not supply.
 6. Review modeled native order size, dollar loss, expected reward, stress slippage and post-stop buffer. Only select trade if platform rules, margin and live risk gates also allow it. App is not an execution signal.
 
+### Quick Size
+
+Open **Quick Size** at the top of the Risk Calculator. Choose an account, instrument and risk mode, then read the row for the current account at your stop distance. The stop columns accept points, ticks, or pips when a pip size is available. An entry price is only required when the instrument has a minimum order value. Select any cell to see its modeled loss, costs, and limits.
+
+Compare lower remaining drawdown or loss room expressed as a percentage of equity. Equity scenarios are capped by usable drawdown. The mode fraction and any saved daily cap then set each row’s risk budget. Use **Compare another account size** to enter hypothetical equity and drawdown without altering saved account rules. Verified sizes can be copied from non-hypothetical rows.
+
 ### Stops and targets from drawdown
 
 - Under **Stop expressed as**, choose **From drawdown budget** when you know your planned quantity. Enter the quantity in the instrument's native units. The desk uses the selected mode's loss budget after any daily cap, deducts estimated costs, and rounds the stop toward entry. If that size cannot fit an adverse tick within budget, the result is **NO TRADE**.
