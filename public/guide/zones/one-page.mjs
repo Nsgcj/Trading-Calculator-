@@ -91,7 +91,7 @@ function render(){
   const available=i&&(lookup??(!needs?i:null));
   const compatible=!i||i.symbol===chart?.symbol||$('samePrices').checked;
   const q=planAccount({account:a,instrument:available,entry:value('entry'),invalidation:value('invalidation'),
-   zones:zones.slice(1),firstPullback:zones[0],attempts:value('attempts'),buffer:value('buffer'),compatible});
+   zones:zones.slice(1),firstPullback:zones[0],attempts:value('attempts'),buffer:value('buffer'),wick:value('wick'),compatible});
   const options=choices?.length>1?'<div class="guide-field"><label for="match-'+esc(a.id)+'">Execution contract</label><select data-acc="'+esc(a.id)+'" id="match-'+esc(a.id)+'"><option value="">Choose contract</option>'+
    choices.map(s=>'<option value="'+esc(s.id)+'"'+(i?.id===s.id?' selected':'')+'>'+esc(s.symbol)+'</option>').join('')+'</select></div>':'';
   let next=q.next;

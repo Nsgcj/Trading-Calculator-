@@ -27,7 +27,7 @@ export function bufferedStop(side,invalidation,tick,ticks){
  return pos(result)?result:null;
 }
 
-export function planAccount({account,instrument,entry,invalidation,zones=[],firstPullback={},attempts=3,buffer=2,now,compatible=true}){
+export function planAccount({account,instrument,entry,invalidation,zones=[],firstPullback={},attempts=3,buffer=2,wick,now,compatible=true}){
  const e=num(entry), inv=num(invalidation), n=num(attempts), t=num(buffer);
  const draw=getHeadroom(account),effective=getRiskBudget(account,1);
  const cap=Number.isFinite(effective)&&Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null;
@@ -40,7 +40,10 @@ export function planAccount({account,instrument,entry,invalidation,zones=[],firs
  if(!instrument)return {...base,next:'Choose the executable instrument for this account.'};
  if(!compatible)return {...base,next:'Confirm the same price levels apply on this executable instrument.'};
  const side=e>inv?'long':'short', sign=side==='long'?1:-1;
- const tick=num(instrument.tickSize), stop=bufferedStop(side,inv,tick,t);
+ const extreme=num(wick);
+ if(String(wick??'').trim()&&!pos(extreme))return {...base,next:'Enter a positive wick extreme, or clear it.'};
+ if(pos(extreme)&&sign*(inv-extreme)<0)return {...base,next:'The wick extreme must be beyond main invalidation on the loss side.'};
+ const tick=num(instrument.tickSize), stop=bufferedStop(side,pos(extreme)?extreme:inv,tick,t);
  if(stop===null)return {...base,next:'Check the instrument tick and stop buffer.'};
  const venueCap=account.contestId===PHIDIAS_ADVENT_2026.id||account.id===PHIDIAS_ADVENT_2026.id
   ?getContestInstrumentLimit(PHIDIAS_ADVENT_2026.id,instrument)?.maxQuantity:null;

@@ -39,3 +39,9 @@ test('saved accounts and Vest roster are reused without overwriting existing sta
  assert.ok(r.accounts.some(a=>a.id==='vest-account-saved'));
  assert.ok(r.accounts.some(a=>a.id==='saved-custom'));
 });
+test('an observed sweep can extend but never tighten the intraday stop',()=>{
+ const r=planAccount({...setup,account:vest,instrument:es,wick:7379.25});
+ assert.equal(r.stop,7378.75);
+ assert.equal(r.rows[0].scalpStop,7398.75);
+ assert.match(planAccount({...setup,account:vest,instrument:es,wick:7381}).next,/loss side/);
+});

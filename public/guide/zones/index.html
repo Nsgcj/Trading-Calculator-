@@ -24,13 +24,13 @@
 <details id="pullbacks"><summary>Add scalp invalidation and targets inside this setup</summary>
 <p>Use the 30m or 15m pullback level for that entry. The scalp stop must stay inside the main range. The chart levels are yours to confirm.</p>
 <div id="pullbackFields"></div></details>
-<details><summary>Adjust stop buffer</summary><div class="guide-field"><label for="buffer">Intraday buffer (ticks beyond invalidation)</label><input type="number" id="buffer" value="2" min="1" max="100"><small>Default is a two-tick planning suggestion, not protection against a wick. Scalp preview uses one tick beyond the local level. Both round away from invalidation.</small></div></details>
+<details><summary>Adjust stop buffer</summary><div class="guide-field"><label for="buffer">Intraday buffer (ticks beyond invalidation)</label><input type="number" id="buffer" value="2" min="1" max="100"><small>Default is a two-tick planning suggestion, not protection against a wick. Scalp preview uses one tick beyond the local level. Both round away from invalidation.</small></div><div class="guide-field"><label for="wick">Observed wick extreme beyond invalidation (optional)</label><input id="wick" type="number" min="0" step="any" inputmode="decimal"><small>If supplied, the intraday buffer starts past that wick instead.</small></div></details>
 </section>
 <section class="guide-panel" aria-labelledby="accountTitle">
 <h2 id="accountTitle">2. Size it by account</h2>
 <div id="mixed" hidden><label class="guide-check"><input id="samePrices" type="checkbox"><span>The price levels entered apply on the selected execution contracts.</span></label><small>Futures and perps can quote different prices. Plan separately if the levels differ.</small></div>
 <div id="sizes" aria-live="polite"></div>
-<p class="guide-disclaimer">Planning estimates, not orders. The account’s saved drawdown and limits are used; correct them when they change. Sizes include modeled costs, not a guarantee of a fill or stop price.</p>
+<p class="guide-disclaimer">Planning estimates, not orders. The account’s saved drawdown and limits are used; correct them when they change. Sizes model two ticks of slippage plus any saved or published fees. They don’t guarantee a fill or stop price.</p>
 </section>
 <footer><a href="../">Full SOP Guide</a> · <a href="./advanced.html">Previous advanced planner</a></footer>
 </main></body></html>
