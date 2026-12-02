@@ -143,3 +143,13 @@ separate v1.0 reference mode and requires the trader to verify the original
 approved play and session rules. Drafts are stored separately in the current
 browser. No account is connected and no order can be submitted. The guide's
 linear USD risk check is not a margin, liquidation or broker sizing check.
+
+The guide also has a **Setup Assistant**. Its browser-only intake recognizes
+common labeled details and offers individual, unchecked suggestions. Applying
+a suggestion cannot confirm account rules, contract specifications, or CM
+gates. **Review my setup** runs the same Risk Desk checks on explicitly chosen
+fields and can format that review for manual use in ChatGPT. The optional
+calendar check pulls the official BLS release schedule without transmitting
+trade inputs. The browser compares BLS releases to user-entered Eastern
+windows and buffers. No BLS overlap is not calendar clearance: Fed, earnings,
+and non-BLS events are not covered. No model API is enabled.

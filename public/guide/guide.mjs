@@ -1,3 +1,4 @@
+import {assistantLabels, readSetup, applyApproved, nextSetupQuestion, selectReviewPlan, makeReviewPrompt, releaseOverlap} from './assistant.mjs';
 import {assess, defaults, horizons, hydrate, modes, steps, storageKey} from './model.mjs';
 
 const $=id=>document.getElementById(id);
@@ -144,7 +145,7 @@ function render(focus=false){
 function go(i){if(steps[i]){state.plans[state.mode].step=i;save();render(true);}}
 $('modeButtons').addEventListener('click',e=>{
  const mode=e.target.closest('button')?.dataset.mode;
- if(modes.includes(mode)&&state.mode!==mode){state.mode=mode;save();render();}
+ if(modes.includes(mode)&&state.mode!==mode){state.mode=mode;save();resetAssistant();render();}
 });
 $('stepNav').addEventListener('click',e=>{const i=e.target.closest('button')?.dataset.step;if(i!==undefined)go(Number(i));});
 $('stepActions').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset.move;if(d)go(state.plans[state.mode].step+Number(d));});
@@ -162,6 +163,145 @@ $('guideForm').addEventListener('input',e=>{
  if(key==='play'&&p.playState){p.playState='';$('g-playState').value='';}
  if(key==='clock'&&p.clockState){p.clockState='';$('g-clockState').value='';}
  if(key==='entry2'&&p.entry2===''){p.quantity2='';p.entry2Proof='';$('g-entry2Proof').value='';}
- save();feedback();
+ save();feedback();showNext();
+ if($('reviewSetup').open){refreshShares();invalidateReview();}
+});
+
+const label={...assistantLabels,verified:'Account rules confirmed',specVerified:'Instrument specs confirmed',clockState:'Clock gate status',playState:'Play verification',compass:'Compass context'};
+let suggestions={}, generation=0;
+const plan=()=>state.plans[state.mode];
+function resetAssistant(){
+ $('setupStory').value='';
+ $('setupSuggestions').replaceChildren();
+ $('setupNext').hidden=true;
+ $('reviewSetup').open=false;
+ $('reviewSetup').hidden=true;
+ $('openReview').setAttribute('aria-expanded','false');
+ $('setupShares').replaceChildren();
+ $('checkCalendar').checked=false;
+ $('calendarInputs').hidden=true;
+ for(const id of ['tradeStart','tradeEnd','newsBefore','newsAfter'])$(id).value='';
+ suggestions={};invalidateReview();
+}
+function invalidateReview(){
+ generation++;
+ $('copyReview').textContent='Copy for ChatGPT';
+ $('reviewOut').replaceChildren();
+ $('reviewCopyFallback').hidden=true;
+ $('reviewPrompt').value='';
+}
+const button=(id,caption)=>'<button type="button" id="'+id+'" class="guide-secondary">'+caption+'</button>';
+function showNext(){
+ const q=nextSetupQuestion(plan(),state.mode);
+ const shell=$('setupNext');
+ if(shell.hidden)return;
+ shell.innerHTML=q?'<strong>Next question</strong><br>'+esc(q.text)+'<div class="assist-buttons">'+button('jumpSetup','Open this field')+'</div>':
+ '<strong>Every required field has an answer.</strong> Run Review my setup to check for contradictions and risk blocks.';
+}
+$('setupStory').addEventListener('input',()=>{suggestions={};$('setupSuggestions').replaceChildren();});
+$('readSetup').addEventListener('click',()=>{
+ const {patch,ambiguous}=readSetup($('setupStory').value,state.mode);
+ suggestions=Object.fromEntries(Object.entries(patch).filter(([k,v])=>plan()[k]!==v));
+ const entries=Object.entries(suggestions);
+ const msg=ambiguous.length?'<p>Left ambiguous: '+ambiguous.map(k=>esc(label[k])).join(', ')+'. Open the field to confirm it yourself.</p>':'';
+ $('setupSuggestions').innerHTML=(entries.length?'<h3>Suggested fields</h3><p>Check each suggestion you want to apply. Changes do not verify the account, instrument, or a Chicken Man gate.</p>'+
+ entries.map(([k,v])=>'<label class="guide-check"><input type="checkbox" value="'+esc(k)+'"><span><strong>'+esc(label[k])+'</strong>: '+esc(v)+
+ (plan()[k]?'<small>Replaces: '+esc(plan()[k])+'</small>':'')+'</span></label>').join('')+'<div class="assist-buttons">'+button('applySetup','Apply selected suggestions')+'</div>':
+ '<p>No new unambiguous fields identified. You can use labels such as “entry”, “stop”, “target” and “thesis:”.</p>')+msg;
+ $('setupNext').hidden=false;showNext();
+});
+$('setupSuggestions').addEventListener('click',e=>{
+ if(e.target.id!=='applySetup')return;
+ const keys=[...$('setupSuggestions').querySelectorAll('input:checked')].map(el=>el.value);
+ if(!keys.length)return;
+ state.plans[state.mode]=applyApproved(plan(),suggestions,keys,state.mode);
+ suggestions={};
+ $('setupSuggestions').textContent=keys.length+' selected field'+(keys.length===1?'':'s')+' applied to the '+modeLabel[state.mode]+' draft.';
+ save();render();showNext();refreshShares();invalidateReview();
+});
+$('setupNext').addEventListener('click',e=>{
+ if(e.target.id==='jumpSetup'){
+  const q=nextSetupQuestion(plan(),state.mode);
+  if(q){go(q.step);$('g-'+q.key)?.focus();}
+ }
+});
+function selectedKeys(){return [...$('setupShares').querySelectorAll('input:checked')].map(e=>e.value);}
+function refreshShares(){
+ const was=new Set(selectedKeys());
+ $('setupShares').innerHTML=Object.entries(label).filter(([k])=>plan()[k]!==''&&plan()[k]!==false&&Object.hasOwn(defaults,k))
+ .map(([k,name])=>'<label class="guide-check"><input type="checkbox" value="'+esc(k)+'"'+(was.has(k)?' checked':'')+'><span>'+esc(name)+'</span></label>').join('')||
+ '<p class="guide-step-note">There are no filled fields in this mode yet.</p>';
+}
+$('openReview').addEventListener('click',()=>{
+ const open=!$('reviewSetup').open;
+ $('reviewSetup').hidden=!open;$('reviewSetup').open=open;
+ if(open)refreshShares();
+ $('openReview').setAttribute('aria-expanded',String(open));
+});
+$('reviewSetup').addEventListener('toggle',()=>$('openReview').setAttribute('aria-expanded',String($('reviewSetup').open)));
+for(const [id,on] of [['selectReviewFields',true],['clearReviewFields',false]]){
+ $(id).addEventListener('click',()=>{$('setupShares').querySelectorAll('input').forEach(c=>c.checked=on);invalidateReview();});
+}
+$('setupShares').addEventListener('change',invalidateReview);
+$('checkCalendar').addEventListener('change',()=>{$('calendarInputs').hidden=!$('checkCalendar').checked;invalidateReview();});
+$('calendarInputs').addEventListener('input',invalidateReview);
+const bls='https://www.bls.gov/schedule/';
+const fmtEt=s=>esc(s.replace('T',' '))+' ET';
+function reviewLocal(){
+ const chosen=selectReviewPlan(plan(),selectedKeys());
+ const result=assess(chosen,state.mode);
+ const top=nextSetupQuestion(chosen,state.mode);
+ return {chosen,result,top};
+}
+$('runReview').addEventListener('click',async()=>{
+ invalidateReview();
+ const run=generation, mode=state.mode;
+ const {chosen,result,top}=reviewLocal();
+ const open=result.issues.filter(i=>!i.hard);
+ const hard=result.issues.filter(i=>i.hard);
+ const cap=result.maxFirst!==null?' Mathematical first-entry ceiling: '+number(result.maxFirst)+' units.':'';
+ const proof=mode==='cm'?'CM requires the original play and Clock gate; missing access stays at WAIT.':
+ 'Fundamental requires a premarked Volume Profile zone and completed confirmation. A touch or sweep alone is not proof.';
+ const checks='<h3>Risk Desk review: '+esc(result.status)+'</h3><p>'+Object.keys(chosen).length+
+ ' selected fields. Unshared information counts as unknown.</p><p>'+esc(proof)+'</p>'+
+ (hard.length?'<h3>What blocks this plan</h3><ul>'+hard.map(i=>'<li>'+esc(i.text)+'</li>').join('')+'</ul>':'')+
+ (open.length?'<h3>What’s missing or unverified</h3><ul>'+open.map(i=>'<li>'+esc(i.text)+'</li>').join('')+'</ul>':'')+
+ (result.risk!==null?'<p>Calculated setup loss, including prior loss: '+esc(money(result.risk))+'.'+esc(cap)+'</p>':cap?'<p>'+esc(cap.trim())+'</p>':'')+
+ (top?'<p><strong>Next check:</strong> '+esc(top.text)+'</p>':'');
+ const renderCalendar=content=>{$('reviewOut').innerHTML=checks+content;};
+ renderCalendar('');
+ if(!$('checkCalendar').checked)return;
+ const start=$('tradeStart').value,end=$('tradeEnd').value,before=$('newsBefore').valueAsNumber,after=$('newsAfter').valueAsNumber;
+ const source='<a href="'+bls+'" target="_blank" rel="noopener noreferrer">Official BLS release calendar</a>';
+ const section='<h3>Scheduled U.S. labor releases</h3>';
+ const limit='<p>This only checks BLS against the window you entered. It does not verify the CM Clock, firm rules, Fed events, earnings, or other calendars.</p>';
+ try{
+  releaseOverlap([],start,end,before,after);
+  renderCalendar(section+'<p>Checking '+source+'…</p>'+limit);
+  const response=await fetch('/.netlify/functions/guide-catalysts',{signal:AbortSignal.timeout(7000)});
+  if(run!==generation)return;
+  if(!response.ok)throw new Error('The official BLS feed is unavailable. Check the source directly; this window is unverified.');
+  const data=await response.json();
+  if(run!==generation)return;
+  const {events,checkedAt}=data;
+  if(!Array.isArray(events)||!events.length||!Number.isFinite(Date.parse(checkedAt)))throw new Error('The calendar returned no verifiable schedule.');
+  const hits=releaseOverlap(events,start,end,before,after);
+  const inCoverage=events[0].eastern.slice(0,10)<=start.slice(0,10)&&events.at(-1).eastern.slice(0,10)>=end.slice(0,10);
+  const copy=hits.length?'<p><strong>Restricted-window overlap</strong> under your entered '+before+' minute before / '+after+
+  ' minute after rule:</p><ul>'+hits.slice(0,24).map(h=>'<li>'+esc(h.title)+' · '+fmtEt(h.eastern)+'</li>').join('')+'</ul>':
+  inCoverage?'<p>No BLS overlap found in the published feed for this window.</p>':
+  '<p>The selected window extends outside this feed’s published dates. Treat it as unverified.</p>';
+  renderCalendar(section+copy+'<p>'+source+' · Feed fetched '+esc(checkedAt)+'</p>'+limit);
+ }catch(error){
+  if(run===generation)renderCalendar(section+'<p>'+esc(error.name==='TimeoutError'?'Calendar timed out; the window is unverified.':error.message)+'</p><p>'+source+'</p>'+limit);
+ }
+});
+$('copyReview').addEventListener('click',async()=>{
+ const {chosen,result}=reviewLocal();
+ const calendar=$('checkCalendar').checked?$('reviewOut').querySelector('h3:last-of-type')?.textContent==='Scheduled U.S. labor releases'?
+   $('reviewOut').innerText.split('Scheduled U.S. labor releases').at(-1).trim():'Requested but not checked here. Do not infer a clear window.':null;
+ const prompt=makeReviewPrompt(state.mode,chosen,result,calendar);
+ try {await navigator.clipboard.writeText(prompt);$('reviewCopyFallback').hidden=true;$('copyReview').textContent='Copied for ChatGPT';}
+ catch {$('reviewCopyFallback').hidden=false;$('reviewPrompt').value=prompt;$('reviewPrompt').select();}
 });
 render();

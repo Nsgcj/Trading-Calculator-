@@ -17,3 +17,12 @@ body{margin:0;background:radial-gradient(ellipse at 86% 6%,#192d39 0,transparent
 .guide-shell :focus-visible{outline:2px solid var(--g-accent);outline-offset:3px}
 @media(max-width:740px){.guide-shell{padding:0 14px 22px}.guide-bar{padding:14px 0}.guide-intro{padding-top:22px}.guide-layout{grid-template-columns:1fr;gap:10px}.guide-steps{display:flex;flex-wrap:wrap;gap:5px}.guide-steps button{flex:1 1 30%;padding:7px;font-size:.77rem;gap:5px;min-height:44px}.guide-steps small{font-size:.67rem}.guide-panel{padding:15px}.guide-fields{gap:12px}.guide-local{font-size:.63rem}}
 @media(max-width:465px){.guide-fields{grid-template-columns:1fr}.guide-modes button{padding:10px}.guide-modes span{font-size:.72rem}.guide-summary{grid-template-columns:1fr}}
+
+.guide-assistant{margin-bottom:18px}.guide-assistant [hidden]{display:none!important}
+.assist-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.assist-buttons button{max-width:100%}
+.assist-shares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:10px 0}
+.assist-shares .guide-check{grid-column:auto;font-size:.88rem}.assist-calendar{min-width:0;border:1px solid var(--g-line);border-radius:8px;margin:10px 0;padding:12px}.assist-calendar>legend{padding:0 6px}
+.assist-calendar .guide-fields{margin-top:10px}.guide-assistant summary{cursor:pointer;min-height:40px;align-content:center;font-weight:750}
+.guide-assistant h3{margin:.8em 0 .45em}.guide-assistant li,.guide-assistant a{overflow-wrap:anywhere}
+.guide-assistant #setupSuggestions:not(:empty),.guide-assistant #reviewOut:not(:empty){margin:12px 0;padding:12px;border:1px solid var(--g-line);border-radius:8px;background:var(--g-card)}
+@media(max-width:465px){.assist-shares{grid-template-columns:1fr}}
