@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1320"><title>Guided Trading | Risk Desk</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./guide.css">
+<script type="module" src="./guide.mjs"></script></head><body>
+<div class="guide-shell">
+<header class="guide-bar"><a class="guide-brand" href="../">← Risk Desk</a><span class="guide-local">LOCAL DRAFT · NO ORDERS</span></header>
+<main>
+<div class="guide-intro"><div class="guide-kicker">TRADING FIELD GUIDE / 01</div><h1>Build the trade.<br><em>Then size it.</em></h1><p>Two independent playbooks, one step at a time. Start with the account. Finish with a plan you can check.</p></div>
+<section aria-labelledby="modeHeading" class="guide-mode-section">
+<h2 id="modeHeading" class="guide-kicker">01 / CHOOSE YOUR GUIDE</h2>
+<div class="guide-modes" id="modeButtons">
+<button type="button" data-mode="fundamental" aria-pressed="true"><strong>Fundamental</strong><span>Thesis · Hourly structure · Volume Profile</span></button>
+<button type="button" data-mode="cm" aria-pressed="false"><strong>Chicken Man</strong><span>Frozen v1.0 · Bring your approved play rules</span></button>
+</div><p id="modeNote" class="guide-mode-note"></p>
+</section>
+<div class="guide-layout">
+<nav aria-label="Guide steps" id="stepNav" class="guide-steps"></nav>
+<section class="guide-panel" aria-labelledby="stepHeading">
+<form id="guideForm" novalidate><div id="stepBody"></div></form>
+<div id="stepFeedback" class="guide-feedback" aria-live="polite"></div>
+<div class="guide-actions" id="stepActions"></div>
+</section>
+</div>
+<p class="guide-disclaimer">Planning only. No live account connection, market signal, or order placement. Confirm actual account limits, current conditions and executable size outside the guide.</p>
+</main></div></body></html>
