@@ -397,8 +397,32 @@ test('contest returns plan-only sizing outside its published session schedule', 
     assert.equal(result.contestStatus, contestStatus);
     assert.equal(result.quantity, 250);
   }
-  const open = sizePosition({ ...contestInput, now: '2026-11-30T18:00:00-05:00' });
+  const open = sizePosition({ ...contestInput, now: '2026-11-30T18:00:00-05:00',
+    account: { ...contestAccount, adventPlatform: 'rithmic-deepchart' } });
   assert.equal(open.status, 'CALCULATED');
   assert.equal(open.planOnly, false);
   assert.equal(open.contestStatus, 'open');
+});
+
+test('first-session sizing honors platform activation without shifting the contest clock', () => {
+  for (const [now, platform, gate, sessionStatus] of [
+    ['2026-11-30T22:59:59.999Z', 'rithmic-deepchart', 'session-closed', 'upcoming'],
+    ['2026-11-30T23:00:00Z', 'rithmic-deepchart', null, 'open'],
+    ['2026-11-30T23:00:00Z', 'ninjatrader-tradovate', 'platform-pending', 'open'],
+    ['2026-11-30T23:00:00Z', undefined, 'platform-unknown', 'open'],
+    ['2026-12-01T06:04:59.999Z', 'ninjatrader-tradovate', 'platform-pending', 'open'],
+    ['2026-12-01T06:04:59.999Z', 'unrecognized', 'platform-unknown', 'open'],
+    ['2026-12-01T06:05:00Z', 'ninjatrader-tradovate', null, 'open'],
+    ['2026-12-01T06:05:00Z', undefined, null, 'open'],
+    ['2026-12-01T22:00:00Z', 'ninjatrader-tradovate', 'session-closed', 'closed'],
+    ['2026-12-01T23:00:00Z', 'ninjatrader-tradovate', null, 'open'],
+  ]) {
+    const account = { ...contestAccount, adventPlatform: platform };
+    const result = sizePosition({ ...contestInput, account, now });
+    assert.equal(result.contestStatus, sessionStatus, now);
+    assert.equal(result.contestGate, gate, now);
+    assert.equal(result.planOnly, gate !== null, now);
+    assert.equal(result.status, gate ? 'VERIFY' : 'CALCULATED', now);
+    assert.equal(result.quantity, 250, now);
+  }
 });

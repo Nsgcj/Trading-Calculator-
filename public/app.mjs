@@ -2,7 +2,7 @@ import {accountReferences} from './account-references.mjs';
 import {supportsContractLookup,fetchContractSpec} from './contract-specs.mjs';
 import {getCurrentPrice,supportsCurrentPrice} from './quotes.mjs';
 import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,usd,fmt} from './engine.mjs';
-import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit} from './contests.mjs';
+import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit,PHIDIAS_ADVENT_PLATFORM_LAUNCH,getAdventSizingGate,ADVENT_PLAN_ONLY_MESSAGES} from './contests.mjs';
 import {mergeVestAccounts,readVestRoster} from './vest-accounts.mjs';
 import {createQuickSize} from './quick-size-app.mjs';
 const STORAGE_KEY='chicken-man-riskdesk-v1';
@@ -118,12 +118,14 @@ function selectInstrument(id){
  syncSpecFields();save();refresh();
 }
 
-function contestStatusKey({status,session,nextSession}){
- return `${status}:${(session??nextSession)?.date??''}`;
+function contestStatusKey({status,session,nextSession},now){
+ const platform=isPhidiasContest()?selectedAccount().adventPlatform:null;
+ const gate=getAdventSizingGate({status},now,platform);
+ return `${status}:${(session??nextSession)?.date??''}:${platform??''}:${gate??''}`;
 }
-function renderContest(status){
+function renderContest(status,now){
  const {status:phase,session,nextSession}=status;
- const key=contestStatusKey(status);
+ const key=contestStatusKey(status,now);
  if(displayedContestStatus!==key){
   displayedContestStatus=key;
   $('contestStatus').textContent={upcoming:'Upcoming',open:'Session open',closed:'Between sessions',ended:'Contest ended'}[phase];
@@ -138,7 +140,13 @@ function renderContest(status){
  const active=isPhidiasContest();
  $('selectContestAccount').hidden=active;
  $('contestInstrumentLimit').hidden=!active;
+ $('contestPlatformField').hidden=!active;
  if(!active) return;
+ const platform=selectedAccount().adventPlatform;
+ $('contestPlatform').value=['rithmic-deepchart','ninjatrader-tradovate'].includes(platform)?platform:'';
+ const gate=getAdventSizingGate(status,now,platform);
+ const message=gate==='platform-pending'||gate==='platform-unknown'?ADVENT_PLAN_ONLY_MESSAGES[gate]+' ':'';
+ $('contestPlatformStatus').textContent=message+'Check your Phidias member area to confirm actual account access.';
  const instrument=selectedInstrument();
  const limit=getContestInstrumentLimit(PHIDIAS_ADVENT_2026.id,instrument);
  $('contestInstrumentLimit').textContent=limit
@@ -425,7 +433,7 @@ function renderTicket(r){
  $('stopWidth').textContent=Number.isFinite(r.stopDistance)?`${fmt(r.stopDistance,6)} pts · ${fmt(r.stopTicks,2)} ticks`:'—';
  $('stressRisk').textContent=good?'−'+usd(r.stressRisk):'—';
  $('statusMessage').className='status-message '+(pending?'':r?.status==='BLOCKED'?'blocked':r?.status==='CALCULATED'?'verified':'');
- $('statusMessage').textContent=specRequest?'Loading published tick size and order rules…':quoteRequest?'Fetching public price before sizing…':r?.status==='BLOCKED'?'BLOCKED — '+(r.errors[0]||'One or more hard risk checks failed.') :r?.planOnly?'PLAN ONLY · The contest is outside its scheduled trading session.':r?.status==='VERIFY'?'VERIFY BEFORE USE — numbers are illustrative; check the account rules and any unverified contract assumptions.':'SIZED — values include entered execution costs. This is not broker permission to execute.';
+ $('statusMessage').textContent=specRequest?'Loading published tick size and order rules…':quoteRequest?'Fetching public price before sizing…':r?.status==='BLOCKED'?'BLOCKED — '+(r.errors[0]||'One or more hard risk checks failed.') :r?.planOnly?'PLAN ONLY · '+ADVENT_PLAN_ONLY_MESSAGES[r.contestGate]:r?.status==='VERIFY'?'VERIFY BEFORE USE — numbers are illustrative; check the account rules and any unverified contract assumptions.':'SIZED — values include entered execution costs. This is not broker permission to execute.';
  $('warningList').replaceChildren(...(r?.warnings||[]).map(message=>{const el=document.createElement('div');el.className='warning-item';el.textContent=message;return el;}));
  if(!pending && r?.errors?.length>1)for(const message of r.errors.slice(1)){const el=document.createElement('div');el.className='warning-item';el.textContent=message;$('warningList').append(el);}
  $('copyBtn').disabled=r?.status!=='CALCULATED';
@@ -470,7 +478,7 @@ function refresh(){
  if(document.activeElement!==$('dailyRemaining')) renderDailyRemaining();
  const inputs=params(state.modeFractions[state.mode],now);
  const r=sizePosition(inputs);currentResult=r;
- renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now));
+ renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now),now);
  renderSummary(r);renderTicket(r);renderModes(now);renderUnits(r);
  quickSize.render({...inputs,specPending:Boolean(specRequest)},state.mode);
 }
@@ -549,6 +557,14 @@ function init(){
  if(linkedAccount||linkedInstrument) window.history.replaceState(window.history.state,'',entryUrl);
  fillAccounts();fillInstruments(Boolean(linkedAccount&&!linkedInstrument));syncAccountFields();syncSpecFields();setMode(state.mode||'normal');
  $('accountSelect').addEventListener('change',()=>selectAccount($('accountSelect').value));
+ const launch=PHIDIAS_ADVENT_PLATFORM_LAUNCH;
+ $('contestLaunchTimes').textContent=`First-session activation: Rithmic / DeepChart ${contestDateTime.format(new Date(launch.earlyAt))}; NinjaTrader / Tradovate ${contestDateTime.format(new Date(launch.lateAt))}.`;
+ $('contestLaunchSource').href=launch.sourceUrl;
+ $('contestPlatform').addEventListener('change',()=>{
+  if(!isPhidiasContest()) return;
+  selectedAccount().adventPlatform=$('contestPlatform').value;
+  save();refresh();
+ });
  $('selectContestAccount').addEventListener('click',()=>{
   selectAccount(PHIDIAS_ADVENT_2026.id);
   $('accountSelect').focus();
@@ -631,10 +647,11 @@ function init(){
  for(const key of ['long','short']){$(key+'Btn').classList.toggle('active',state.side===key);$(key+'Btn').setAttribute('aria-pressed',String(state.side===key));}
  refresh();
  window.setInterval(()=>{
-  const contest=getContestStatus(PHIDIAS_ADVENT_2026.id);
-  if(contestStatusKey(contest)===displayedContestStatus) return;
+  const now=Date.now();
+  const contest=getContestStatus(PHIDIAS_ADVENT_2026.id,now);
+  if(contestStatusKey(contest,now)===displayedContestStatus) return;
   if(isPhidiasContest()) refresh();
-  else renderContest(contest);
+  else renderContest(contest,now);
  },1000);
 }
 if(!state.quickSize || typeof state.quickSize!=='object' || Array.isArray(state.quickSize)) state.quickSize={};

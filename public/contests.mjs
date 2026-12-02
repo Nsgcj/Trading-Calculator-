@@ -34,6 +34,12 @@ export const PHIDIAS_ADVENT_2026 = Object.freeze({
   sessions,
 });
 
+export const PHIDIAS_ADVENT_PLATFORM_LAUNCH = Object.freeze({
+  earlyAt: PHIDIAS_ADVENT_2026.startsAt,
+  lateAt: easternTime('2026-12-01', '01:05'),
+  sourceUrl: 'https://member.phidiaspropfirm.com/advent/faq',
+});
+
 export const DEFAULT_CONTEST_ACCOUNT = Object.freeze({
   id: PHIDIAS_ADVENT_2026.id,
   contestId: PHIDIAS_ADVENT_2026.id,
@@ -67,6 +73,21 @@ export function getContestStatus(contestId, at = Date.now()) {
   }
   return { status: 'open', session: sessions[index], nextSession: sessions[index + 1] ?? null };
 }
+
+// Session status describes the contest clock, not an individual account's access.
+export function getAdventSizingGate(session, at, platform) {
+  if (session?.status !== 'open') return 'session-closed';
+  if (at >= Date.parse(PHIDIAS_ADVENT_PLATFORM_LAUNCH.lateAt)) return null;
+  if (platform === 'rithmic-deepchart') return null;
+  if (platform === 'ninjatrader-tradovate') return 'platform-pending';
+  return 'platform-unknown';
+}
+
+export const ADVENT_PLAN_ONLY_MESSAGES = Object.freeze({
+  'session-closed': 'The contest is outside its scheduled trading session.',
+  'platform-pending': 'NinjaTrader and Tradovate are scheduled to activate at 1:05 AM ET on Dec. 1.',
+  'platform-unknown': 'Choose your contest platform to check its first-session activation time.',
+});
 
 // Catalog entries listed as Authorized Products at https://phidiaspropfirm.com/rules.
 // The 25-contract cap models standard and mini contracts for one order.
