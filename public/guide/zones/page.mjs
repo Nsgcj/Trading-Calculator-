@@ -1,4 +1,4 @@
-import {planZones,quickAllocation} from '../zones.mjs';
+import {planZones,scalpContext} from '../zones.mjs';
 import {hydrate,storageKey} from '../model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,7 +49,9 @@ $('example').addEventListener('click',()=>{
   instrument:'MES chart example / Vest ES-PERP execution unverified'
  }))fill(id,v);
  drawRows([{tag:'OB (example placement)',entry:'7401'},{tag:'Base 1'},{tag:'Base 2'},{tag:'Base 3'},{tag:'FVG'}]);
- fill('quickEntry',7401);fill('quickInv',7380.5);fill('quickCount',5);fill('detailPolicy',100);showQuick();
+ for(const id of ['dailySetup','dailyTrend','h4Setup','h4Trend','quickFrame','m30Setup','m15Setup','localEntry','localInv'])fill(id,'');
+ fill('localCount',1);
+ fill('quickEntry',7401);fill('quickInv',7380.5);fill('quickCount',5);fill('quickSource','higher');fill('detailPolicy',100);showQuick();
  $('notice').textContent='Illustration: 2.00 cushion, one-tick buffer, and five zones including the first. Fill the unlisted zone prices and correct their order. 7,431.25 is preloaded as the optional inside-range TP2; the opposing edge is 7,438.50 if both supplied percentages describe this same range. Confirm before relying on these assumptions.';
  $('result').hidden=true;
 });
@@ -64,7 +66,7 @@ $('copyDraft').addEventListener('click',()=>{
  if(['long','short'].includes(p.side))fill('side',p.side);
  if(['scalp','intraday'].includes(p.horizon))fill('style',p.horizon);
  drawRows([{entry:p.entry,tag:'First planned zone'},...(p.entry2?[{entry:p.entry2,tag:'Additional planned zone'}]:[])]);
- fill('quickEntry',p.entry);fill('quickInv','');fill('quickCount',p.entry2?2:1);showQuick();
+ fill('quickEntry','');fill('quickInv','');fill('quickCount',p.entry2?2:1);fill('quickSource','');showQuick();
  $('notice').textContent='Copied the values you chose to bring in. The saved hard stop was not treated as structural invalidation. Confirm the actual levels and rules.';
 });
 $('vest').addEventListener('click',async()=>{
@@ -129,15 +131,22 @@ $('zoneForm').addEventListener('submit',e=>{
 });
 drawRows();
 
-const quickFields=['quickEntry','quickInv','quickCount','quickFrame','quickTrend','quickFactor'];
+const quickFields=['quickEntry','quickInv','quickCount','quickSource','dailySetup','dailyTrend','h4Setup','h4Trend','quickFrame','m30Setup','m15Setup','localEntry','localInv','localCount','quickFactor'];
 function readQuick(){
- return quickAllocation({entry:get('quickEntry'),invalidation:get('quickInv'),options:get('quickCount'),frame:get('quickFrame'),
-  structure:get('quickTrend'),counterPercent:get('quickFactor'),profile:collect(profileIDs)});
+ const levels=prefix=>({entry:get(prefix+'Entry'),invalidation:get(prefix+'Inv'),options:get(prefix+'Count')});
+ return scalpContext({dailySetup:get('dailySetup'),dailyTrend:get('dailyTrend'),h4Setup:get('h4Setup'),h4Trend:get('h4Trend'),
+  source:get('quickSource'),localFrame:get('quickFrame'),m30Setup:get('m30Setup'),m15Setup:get('m15Setup'),
+  higher:levels('quick'),local:levels('local'),counterPercent:get('quickFactor'),profile:collect(profileIDs)});
 }
 function showQuick(){
+ $('quickMap').hidden=get('quickSource')!=='higher';
+ $('localBranch').hidden=get('quickSource')!=='local';
  const r=readQuick(), out=$('quickOut'), send=$('sendQuick');
  $('quickTransfer').textContent='';
- if(r.error){out.innerHTML=get('quickEntry')||get('quickInv')?'<p>'+esc(r.error)+'</p>':'';send.hidden=true;return;}
+ if(r.reason){
+  out.innerHTML='<p><strong>WAIT.</strong> '+esc(r.reason)+'</p>';
+  send.hidden=true;return;
+ }
  const cards=[['trend','Trend · full base cap',r.trend],['counter','Countertrend · reduced cap',r.counter]].map(([key,title,b])=>
   '<article data-selected="'+String(key===r.alignment)+'"><h3>'+title+'</h3>'+
   (b.error?'<p>'+esc(b.error)+'</p>':'<p><strong>'+dollars(b.perZone)+'</strong> per entry option</p><p>'+dollars(b.ideaCap)+
@@ -146,8 +155,9 @@ function showQuick(){
    (b.room>0&&!b.perZone?'<p>Too little risk to allocate a full cent per option.</p>':''))+'</article>').join('');
  out.innerHTML='<p><strong>'+esc(r.side.toUpperCase())+' · '+fmt(r.distance)+' points to invalidation</strong> (before any stop buffer). '+
   fmt(r.share,1)+'% of eligible risk per distinct option.</p>'+
-  '<p><strong>'+(!r.alignment?'WAIT for structure':r.alignment==='trend'?'With the governing trend':'Against the governing trend')+
-  '.</strong> '+(!r.alignment?'Pick the governing 30m, 15m or 5m structure to label this setup.':'This is a sizing classification, not a confirmed 1m entry.')+'</p>'+
+  '<p><strong>'+(r.alignment==='trend'?'With the Daily/4H trend':'Against the Daily/4H trend')+
+  '.</strong> Sizing from the '+esc(r.frame)+' level map. This is not a confirmed 1m entry.</p>'+
+  (r.framesDisagree?'<p>30m and 15m setups disagree. Only the selected map supplies levels.</p>':'')+
   '<div class="quick-cards">'+cards+'</div><p>These are risk dollars, not order sizes. Confirm real entry prices, local stops, venue minimums and costs before sizing.</p>';
  const pick=r[r.alignment];
  send.hidden=!pick||!pick.perZone;
@@ -160,7 +170,7 @@ $('sendQuick').addEventListener('click',()=>{
  fill('additional',r.count-1);
  drawRows([{entry:r.entry,tag:'First scalp entry'}]);
  $('result').hidden=true;
- $('quickTransfer').textContent='Copied side, the first entry, zone count and selected cap. Enter each scalp’s own invalidation and targets below; the setup reference was not copied as a local stop.';
+ $('quickTransfer').textContent='Copied the selected map’s first entry, side, entry count and risk cap. Confirm each scalp’s own stop and targets below; the setup invalidation was not copied over them.';
  $('detailedStructure').scrollIntoView({block:'start'});
  $('z0inv').focus({preventScroll:true});
 });

@@ -91,3 +91,36 @@ test('countertrend percentage is applied before prior loss, and zero disables si
  const belowReserve=planZones({...scenario,profile:{...scenario.profile,headroom:1,prior:8}});
  assert.equal(belowReserve.status,'NO TRADE');
 });
+
+const contextFixture={
+ dailySetup:'bullish',dailyTrend:'up',h4Setup:'bullish',h4Trend:'up',
+ source:'higher',higher:{entry:7401,invalidation:7380.5,options:5},
+ localFrame:'15m',m15Setup:'bearish',m30Setup:'bullish',
+ local:{entry:7400,invalidation:7406,options:2},profile:scenario.profile,counterPercent:50
+};
+test('Daily and 4H are collected and checked separately before selecting a scalp map',async()=>{
+ const {scalpContext}=await import('../public/guide/zones.mjs');
+ assert.match(scalpContext({...contextFixture,h4Setup:''}).reason,/Record the Daily and 4H/);
+ assert.match(scalpContext({...contextFixture,h4Trend:'down'}).reason,/trends conflict/);
+ const r=scalpContext(contextFixture);
+ assert.equal(r.alignment,'trend');assert.equal(r.frame,'Daily / 4H');assert.equal(r.count,5);
+ assert.equal(r.entry,7401);assert.equal(r.invalidation,7380.5);
+});
+test('higher-timeframe bias cannot turn a countertrend side into a higher-timeframe setup map',async()=>{
+ const {scalpContext}=await import('../public/guide/zones.mjs');
+ const against=scalpContext({...contextFixture,dailyTrend:'down',h4Trend:'down'});
+ assert.match(against.reason,/against the Daily\/4H trend.*separate/);
+ assert.equal(against.alignment,null);
+});
+test('a separate scalp uses only its chosen lower map and the higher trend to size risk',async()=>{
+ const {scalpContext}=await import('../public/guide/zones.mjs');
+ const k={...contextFixture,source:'local'};
+ const r=scalpContext(k);
+ assert.equal(r.alignment,'counter');assert.equal(r.entry,7400);assert.equal(r.invalidation,7406);
+ assert.equal(r.counter.ideaCap,1.33);assert.equal(r.count,2);
+ assert.equal(r.framesDisagree,true);
+ assert.equal(scalpContext({...k,higher:undefined,dailySetup:'unclear'}).alignment,'counter');
+ assert.match(scalpContext({...k,localFrame:'30m'}).reason,/does not match/);
+ assert.match(scalpContext({...k,higher:k.local}).reason,/cannot reuse/);
+ assert.match(scalpContext({...k,local:{entry:'',invalidation:'',options:2}}).reason,/Separate 30m \/ 15m setup/);
+});

@@ -22,3 +22,6 @@
 .quick-cards h3{margin:2px 0 8px}
 #accountLimits,#detailedStructure{scroll-margin:12px}
 @media(max-width:465px){.quick-cards{grid-template-columns:1fr}}
+
+.quick-map{border:1px solid var(--g-line);border-radius:8px;min-width:0;margin:10px 0;padding:12px}
+.quick-map legend{padding:0 5px;font-weight:700;color:var(--g-accent)}

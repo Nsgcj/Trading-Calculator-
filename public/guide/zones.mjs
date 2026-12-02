@@ -137,3 +137,35 @@ export function planZones(input){
   return no('These sizes cannot execute two partial exits and leave a legal runner. Do not round size up to make the split work.',common);
  return {status:'MATH CHECKED',text:'Planning only. A zone is not an entry signal; verify the SOP reaction before each fill.',...common};
 }
+
+export function scalpContext({dailySetup,dailyTrend,h4Setup,h4Trend,source,localFrame,m30Setup,m15Setup,higher,local,profile,counterPercent}){
+ const setup=v=>['bullish','bearish'].includes(v);
+ const trend=v=>['up','down'].includes(v);
+ const wait=reason=>({reason,alignment:null});
+ if(![dailySetup,h4Setup].every(v=>setup(v)||v==='unclear')||!trend(dailyTrend)||!trend(h4Trend))
+  return wait('Record the Daily and 4H setups and trends. If the higher-timeframe trend is unclear, stay at WAIT.');
+ if(dailyTrend!==h4Trend)return wait('Daily and 4H trends conflict. Leave this setup at WAIT rather than borrowing levels from one chart.');
+ if(!['higher','local'].includes(source))return wait('Choose whether this scalp comes from the Daily/4H setup or a separate 30m/15m setup.');
+ const levels=source==='higher'?higher:local;
+ if(!levels)return wait('Map the selected setup’s first entry, invalidation and number of entry options.');
+ const frame=source==='higher'?'Daily / 4H':localFrame;
+ const q=quickAllocation({...levels,profile,counterPercent});
+ if(q.error)return wait((source==='higher'?'Daily / 4H: ':'Separate 30m / 15m setup: ')+q.error);
+ const bias=q.side==='long'?'bullish':'bearish';
+ const alignment=((q.side==='long')===(dailyTrend==='up'))?'trend':'counter';
+ if(source==='higher'){
+  if(alignment==='counter')
+   return wait('This side is against the Daily/4H trend. Use a separate 30m/15m setup with its own levels.');
+  if(dailySetup!==bias||h4Setup!==bias)
+   return wait('Both higher-timeframe setups must support that side to use the Daily/4H level map. Otherwise map a separate 30m/15m setup.');
+ }else{
+  if(!['30m','15m'].includes(frame))return wait('Choose the 30m or 15m chart that defines the separate setup and levels.');
+  const chosen=frame==='30m'?m30Setup:m15Setup;
+  if(!setup(chosen))return wait('Record the setup direction on the selected '+frame+' chart.');
+  if(chosen!==bias)return wait('The selected '+frame+' setup direction does not match the side implied by the local levels.');
+  if(number(higher?.entry)===q.entry&&number(higher?.invalidation)===q.invalidation)
+   return wait('The separate setup cannot reuse the entire Daily/4H entry and invalidation pair. Record its own levels.');
+ }
+ const framesDisagree=source==='local'&&setup(m30Setup)&&setup(m15Setup)&&m30Setup!==m15Setup;
+ return {...q,source,frame,alignment,framesDisagree,reason:null};
+}
