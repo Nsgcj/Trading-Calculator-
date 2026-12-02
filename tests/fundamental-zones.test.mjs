@@ -58,3 +58,36 @@ test('do not round up to make partial exits work',()=>{
  assert.equal(r.status,'NO TRADE');
  assert.match(r.text,/exact|allocation/);
 });
+
+test('three-input allocation compares both policies without assigning a trend',async()=>{
+ const {quickAllocation}=await import('../public/guide/zones.mjs');
+ const r=quickAllocation({entry:7401,invalidation:7380.5,options:5,profile:scenario.profile});
+ assert.equal(r.side,'long');assert.equal(r.distance,20.5);
+ assert.equal(r.alignment,null);
+ assert.deepEqual([r.trend.ideaCap,r.trend.perZone,r.trend.unassigned],[2.66,.53,.01]);
+ assert.deepEqual([r.counter.ideaCap,r.counter.perZone,r.counter.unassigned],[1.33,.26,.03]);
+});
+test('the 30m, 15m or 5m frame classifies a 1m scalp and unclear stays unclassified',async()=>{
+ const {quickAllocation}=await import('../public/guide/zones.mjs');
+ const spec={entry:7390,invalidation:7401,options:3,profile:scenario.profile};
+ for(const frame of ['30m','15m','5m']){
+  assert.equal(quickAllocation({...spec,frame,structure:'down'}).alignment,'trend');
+  assert.equal(quickAllocation({...spec,frame,structure:'up'}).alignment,'counter');
+  assert.equal(quickAllocation({...spec,frame,structure:'unclear'}).alignment,null);
+ }
+ assert.equal(quickAllocation({...spec,frame:'1m',structure:'up'}).alignment,null);
+ assert.ok(quickAllocation({...spec,options:0}).error);
+ assert.ok(quickAllocation({...spec,invalidation:7390}).error);
+});
+test('countertrend percentage is applied before prior loss, and zero disables sizing',()=>{
+ const sized=planZones({...scenario,policyPercent:50});
+ assert.equal(sized.ideaCap,1.33);
+ assert.ok(sized.risk<=1.33);
+ const stopped=planZones({...scenario,policyPercent:0});
+ assert.equal(stopped.status,'NO TRADE');
+ const afterLoss=planZones({...scenario,policyPercent:50,profile:{...scenario.profile,headroom:9,prior:1}});
+ assert.equal(afterLoss.ideaCap,1.33);
+ assert.equal(afterLoss.room,.33);
+ const belowReserve=planZones({...scenario,profile:{...scenario.profile,headroom:1,prior:8}});
+ assert.equal(belowReserve.status,'NO TRADE');
+});

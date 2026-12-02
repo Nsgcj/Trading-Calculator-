@@ -12,3 +12,13 @@
 .zone-result{scroll-margin-top:12px}
 .zone-lines{display:grid;gap:6px;margin:12px 0}
 .zone-lines>p{margin:0}
+
+.quick-context{margin:14px 0;padding:10px;border:1px solid var(--g-line);border-radius:8px}
+.quick-context summary{cursor:pointer;font-weight:700}
+.quick-context p,#quickOut p{line-height:1.5}
+.quick-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-cards article{padding:10px;border:1px solid var(--g-line);border-radius:8px;background:var(--g-card)}
+.quick-cards article[data-selected=true]{border-color:var(--g-accent)}
+.quick-cards h3{margin:2px 0 8px}
+#accountLimits,#detailedStructure{scroll-margin:12px}
+@media(max-width:465px){.quick-cards{grid-template-columns:1fr}}

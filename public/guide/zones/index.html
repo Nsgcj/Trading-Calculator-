@@ -7,8 +7,27 @@
 <div class="guide-intro"><div class="guide-kicker">SHARED RISK / ZONE MAP</div><h1>Risk the idea.<br><em>Size each zone.</em></h1><p>Map where the trade is wrong, size each planned fill from its stop, then check that both partial exits and the runner actually fit.</p></div>
 <div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
 <p id="notice" class="guide-mode-note" role="status"></p>
+<section class="guide-panel zone-section" id="quick" aria-labelledby="quickHeading">
+<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">Three inputs. One idea budget.</h2>
+<p class="guide-step-note">Compare equal dollar-risk allocations before mapping every fill. Enter the first eligible price, the structure level that invalidates the idea, and how many distinct prices you can use.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="quickEntry">First entry zone level</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="quickInv">Setup invalidation level</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="quickCount">Entry options (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
+</div>
+<details class="quick-context"><summary>Scalp structure and countertrend policy</summary>
+<p>Choose the frame governing this particular scalp. The 1m charts the trigger; it does not change the governing trend. Choose unclear if the relevant frames conflict or the structure isn’t confirmed.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="quickFrame">Governing scalp structure</label><select id="quickFrame"><option value="">Not selected</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option><option value="5m">5 minutes</option></select></div>
+<div class="guide-field"><label for="quickTrend">Direction on that frame</label><select id="quickTrend"><option value="">Not assessed</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear, range or conflicting</option></select></div>
+<div class="guide-field"><label for="quickFactor">Countertrend cap (% of base idea cap)</label><input id="quickFactor" type="number" min="0" max="100" step="any" value="50"><small>50% is an editable planning example, not a tested edge. Set 0 to disable.</small></div>
+</div></details>
+<div id="quickOut" aria-live="polite"></div>
+<div class="zone-actions"><a href="#accountLimits" class="guide-secondary">Set or check current account limits ↓</a><button class="guide-primary" type="button" id="sendQuick" hidden>Use selected scalp plan in detailed calculator ↓</button></div>
+<p id="quickTransfer" role="status"></p>
+</section>
 <form id="zoneForm" novalidate>
-<section class="guide-panel zone-section"><div class="guide-kicker">01 / ACCOUNT LIMITS</div><h2>Leave room to be wrong.</h2>
+<section class="guide-panel zone-section" id="accountLimits"><div class="guide-kicker">01 / ACCOUNT LIMITS</div><h2>Leave room to be wrong.</h2>
 <p class="guide-step-note">Use current limits, not starting equity or an account fee. Set the number of ideas you want to leave room for, including this one.</p>
 <div class="guide-fields">
 <div class="guide-field"><label for="instrument">Chart / executable instrument</label><input id="instrument" maxlength="90" placeholder="e.g. MES chart / Vest ES-PERP execution"></div>
@@ -20,7 +39,7 @@
 <div class="guide-field"><label for="exposure">Other open risk not in headroom</label><input id="exposure" type="number" step="any" inputmode="decimal"></div>
 <div class="guide-field"><label for="prior">This idea’s losses already in headroom</label><input id="prior" type="number" step="any" inputmode="decimal"></div>
 </div></section>
-<section class="guide-panel zone-section"><div class="guide-kicker">02 / INVALIDATION AND RANGE</div><h2>Put the stop beyond the level.</h2>
+<section class="guide-panel zone-section" id="detailedStructure"><div class="guide-kicker">02 / INVALIDATION AND RANGE</div><h2>Put the stop beyond the level.</h2>
 <p class="guide-step-note">Pick a buffer from the actual structure and venue price ticks. No buffer guarantees a wick won’t reach it. Don’t move the stop just to fit size.</p>
 <div class="guide-fields">
 <div class="guide-field"><label for="style">Style</label><select id="style"><option value="intraday">Intraday · shared setup stop</option><option value="scalp">Scalp · local stop and exits per zone</option></select></div>
@@ -37,6 +56,7 @@
 <div class="guide-field" id="fixedField" hidden><label for="fixed">Recorded TP2 price</label><input id="fixed" type="number" step="any" inputmode="decimal"></div>
 <div class="guide-field"><label for="trim">Optional trim % if a zone fails before the next</label><input id="trim" type="number" min="0" max="100" step="any" inputmode="decimal"><small>Illustrated at the next zone’s price only. Never counted as filled or as freed risk.</small></div>
 </div></div>
+<div class="guide-field"><label for="detailPolicy">Detailed idea cap (% of base)</label><input id="detailPolicy" type="number" min="0" max="100" step="any" value="100"><small>The quick scalp transfer carries its selected trend or countertrend cap into detailed sizing.</small></div>
 <div id="zoneRows"></div>
 </section>
 <section class="guide-panel zone-section"><div class="guide-kicker">03 / EXECUTION SPECS</div><h2>Use the instrument you’ll actually trade.</h2>

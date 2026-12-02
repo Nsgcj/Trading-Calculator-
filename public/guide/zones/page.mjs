@@ -1,4 +1,4 @@
-import {planZones} from '../zones.mjs';
+import {planZones,quickAllocation} from '../zones.mjs';
 import {hydrate,storageKey} from '../model.mjs';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,6 +33,7 @@ function sync(){
 }
 $('zoneForm').addEventListener('input',e=>{
  $('result').hidden=true;
+ if(Object.values(profileIDs).includes(e.target.id))showQuick();
  if(['style','tpBasis','tp2Basis'].includes(e.target.id))sync();
  if(['instrument','tick','value','min','step','cost'].includes(e.target.id)){
   revision++; venue=null; $('vestCosts').hidden=true; $('quoteNote').textContent='';
@@ -48,6 +49,7 @@ $('example').addEventListener('click',()=>{
   instrument:'MES chart example / Vest ES-PERP execution unverified'
  }))fill(id,v);
  drawRows([{tag:'OB (example placement)',entry:'7401'},{tag:'Base 1'},{tag:'Base 2'},{tag:'Base 3'},{tag:'FVG'}]);
+ fill('quickEntry',7401);fill('quickInv',7380.5);fill('quickCount',5);fill('detailPolicy',100);showQuick();
  $('notice').textContent='Illustration: 2.00 cushion, one-tick buffer, and five zones including the first. Fill the unlisted zone prices and correct their order. 7,431.25 is preloaded as the optional inside-range TP2; the opposing edge is 7,438.50 if both supplied percentages describe this same range. Confirm before relying on these assumptions.';
  $('result').hidden=true;
 });
@@ -58,9 +60,11 @@ $('copyDraft').addEventListener('click',()=>{
  revision++;venue=null;$('vestCosts').hidden=true;$('result').hidden=true;$('quoteNote').textContent='Confirm that the imported specs and costs are still current.';
  for(const [id,v] of Object.entries({instrument:p.symbol,headroom:p.remaining,daily:p.daily,reserve:p.reserve,exposure:p.exposure,prior:p.realized,tick:p.tickSize,value:p.pointValue,min:p.min,step:p.lotStep,cost:p.costPerUnit,
   additional:p.entry2?'1':'0',invalidation:'',low:'',high:'',fixed:'',vwap:'',trim:'',extras:'',buffer:''}))fill(id,v);
+ fill('detailPolicy',100);
  if(['long','short'].includes(p.side))fill('side',p.side);
  if(['scalp','intraday'].includes(p.horizon))fill('style',p.horizon);
  drawRows([{entry:p.entry,tag:'First planned zone'},...(p.entry2?[{entry:p.entry2,tag:'Additional planned zone'}]:[])]);
+ fill('quickEntry',p.entry);fill('quickInv','');fill('quickCount',p.entry2?2:1);showQuick();
  $('notice').textContent='Copied the values you chose to bring in. The saved hard stop was not treated as structural invalidation. Confirm the actual levels and rules.';
 });
 $('vest').addEventListener('click',async()=>{
@@ -110,7 +114,7 @@ function render(r,costLabel){
 }
 $('zoneForm').addEventListener('submit',e=>{
  e.preventDefault();
- const zones=oldRows(), input={...Object.fromEntries(params.map(id=>[id,get(id)])),zones,profile:collect(profileIDs),spec:collect(specIDs)};
+ const zones=oldRows(), input={...Object.fromEntries(params.map(id=>[id,get(id)])),zones,profile:collect(profileIDs),policyPercent:get('detailPolicy'),spec:collect(specIDs)};
  let costLabel='';
  if(input.spec.cost===''&&Number.isFinite(venue?.rate)&&get('extras')!==''&&Number(get('extras'))>=0){
   const buffer=Number(input.buffer)*Number(input.spec.tick);
@@ -124,3 +128,40 @@ $('zoneForm').addEventListener('submit',e=>{
  render(planZones(input),costLabel);
 });
 drawRows();
+
+const quickFields=['quickEntry','quickInv','quickCount','quickFrame','quickTrend','quickFactor'];
+function readQuick(){
+ return quickAllocation({entry:get('quickEntry'),invalidation:get('quickInv'),options:get('quickCount'),frame:get('quickFrame'),
+  structure:get('quickTrend'),counterPercent:get('quickFactor'),profile:collect(profileIDs)});
+}
+function showQuick(){
+ const r=readQuick(), out=$('quickOut'), send=$('sendQuick');
+ $('quickTransfer').textContent='';
+ if(r.error){out.innerHTML=get('quickEntry')||get('quickInv')?'<p>'+esc(r.error)+'</p>':'';send.hidden=true;return;}
+ const cards=[['trend','Trend · full base cap',r.trend],['counter','Countertrend · reduced cap',r.counter]].map(([key,title,b])=>
+  '<article data-selected="'+String(key===r.alignment)+'"><h3>'+title+'</h3>'+
+  (b.error?'<p>'+esc(b.error)+'</p>':'<p><strong>'+dollars(b.perZone)+'</strong> per entry option</p><p>'+dollars(b.ideaCap)+
+   ' idea cap · '+dollars(b.room)+' still available · '+dollars(b.unassigned)+' left unallocated</p>'+
+   (!b.room?'<p>No risk available under this policy.</p>':'')+
+   (b.room>0&&!b.perZone?'<p>Too little risk to allocate a full cent per option.</p>':''))+'</article>').join('');
+ out.innerHTML='<p><strong>'+esc(r.side.toUpperCase())+' · '+fmt(r.distance)+' points to invalidation</strong> (before any stop buffer). '+
+  fmt(r.share,1)+'% of eligible risk per distinct option.</p>'+
+  '<p><strong>'+(!r.alignment?'WAIT for structure':r.alignment==='trend'?'With the governing trend':'Against the governing trend')+
+  '.</strong> '+(!r.alignment?'Pick the governing 30m, 15m or 5m structure to label this setup.':'This is a sizing classification, not a confirmed 1m entry.')+'</p>'+
+  '<div class="quick-cards">'+cards+'</div><p>These are risk dollars, not order sizes. Confirm real entry prices, local stops, venue minimums and costs before sizing.</p>';
+ const pick=r[r.alignment];
+ send.hidden=!pick||!pick.perZone;
+}
+for(const id of quickFields)$(id).addEventListener('input',showQuick);
+$('sendQuick').addEventListener('click',()=>{
+ const r=readQuick(), pick=r[r.alignment];
+ if(!pick?.perZone)return;
+ fill('style','scalp');fill('side',r.side);fill('detailPolicy',r.alignment==='counter'?get('quickFactor'):100);
+ fill('additional',r.count-1);
+ drawRows([{entry:r.entry,tag:'First scalp entry'}]);
+ $('result').hidden=true;
+ $('quickTransfer').textContent='Copied side, the first entry, zone count and selected cap. Enter each scalp’s own invalidation and targets below; the setup reference was not copied as a local stop.';
+ $('detailedStructure').scrollIntoView({block:'start'});
+ $('z0inv').focus({preventScroll:true});
+});
+showQuick();

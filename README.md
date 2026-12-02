@@ -166,3 +166,11 @@ invalidation and target references. The planner sizes down to legal increments,
 requires a cushion and can show optional trims without crediting unconfirmed
 fills. Public Vest ES-PERP specs are separate from CME MES; do not use futures
 chart prices on the perp without confirming the price basis.
+
+The top of the Fundamental Zone Planner has **Quick Allocation**: first entry,
+setup invalidation and count of distinct entries (including the first). It
+compares equal risk dollars at the base idea cap and a user-selected smaller
+countertrend cap. Current account inputs are still required for dollar sizing.
+Select which 30m, 15m or 5m structure governs; 1m is execution, not a trend
+classification. Copying the classification to the detailed scalp calculator
+respects the selected cap and does not invent local stops or targets.

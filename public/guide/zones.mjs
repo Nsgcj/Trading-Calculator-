@@ -15,20 +15,48 @@ export function splitExits(q,min,step){
  return {tp1:clean(a*step),tp2:clean(b*step),runner:clean((total-a-b)*step),
   exact:a*8===total*6&&b*8===total};
 }
+export function ideaBudget(profile, percent=100){
+ const [remain,daily,reserve,exposure,prior,attempts]=['headroom','daily','reserve','exposure','prior','attempts'].map(k=>number(profile?.[k]));
+ if(!finite(remain)||(!finite(daily)&&profile?.daily!==''&&profile?.daily!==undefined)||!finite(exposure)||!finite(prior)
+  ||!finite(reserve,.01)||!Number.isInteger(attempts)||attempts<1||attempts>50)
+  return {error:'Enter current loss headroom, cushion, other risk, prior losses on this idea, and ideas to protect. Leave daily blank only if verified none applies.'};
+ percent=number(percent);
+ if(!finite(percent)||percent>100)return {error:'Choose a policy between 0% and 100% of the base idea cap.'};
+ const headroom=Math.min(remain,Number.isFinite(daily)?daily:remain)-exposure-reserve;
+ // The current headroom already includes the recorded prior loss on this same idea.
+ const base=Math.max(0,down((headroom+prior)/attempts,.01));
+ const ideaCap=down(base*percent/100,.01);
+ return {ideaCap,room:Math.max(0,Math.min(clean(ideaCap-prior),headroom)),prior,base};
+}
+
+export function quickAllocation({entry,invalidation,options,frame,structure,profile,counterPercent=50}){
+ const first=number(entry),last=number(invalidation),count=number(options);
+ if(!finite(first,1e-12)||!finite(last,1e-12)||first===last||!Number.isInteger(count)||count<1||count>12)
+  return {error:'Enter a positive first entry and a different invalidation price, plus the number of distinct entry options (1–12, including the first).'};
+ const side=first>last?'long':'short';
+ const validFrame=['30m','15m','5m'].includes(frame);
+ const alignment=validFrame&&['up','down'].includes(structure)?
+  ((side==='long')===(structure==='up')?'trend':'counter'):null;
+ const trend=ideaBudget(profile,100), counter=ideaBudget(profile,counterPercent);
+ const slice=b=>{
+  if(b.error)return b;
+  const perZone=down(b.room/count,.01);
+  return {...b,perZone,unassigned:clean(b.room-perZone*count)};
+ };
+ return {side,entry:first,invalidation:last,distance:clean(Math.abs(first-last)),count,share:100/count,alignment,trend:slice(trend),counter:slice(counter)};
+}
+
 export function planZones(input){
  const wait=(text)=>({status:'WAIT',text}), no=(text,fields={})=>({status:'NO TRADE',text,...fields});
  const {side,style,spec,profile,zones=[]}=input, scalp=style==='scalp', sign=side==='long'?1:side==='short'?-1:0;
  if(!sign||!['scalp','intraday'].includes(style))return wait('Choose long or short and an intraday or scalp plan.');
  if(!Array.isArray(zones)||!zones.length||zones.length>12)return wait('Enter the first zone and up to 11 distinct additional zones.');
- const [remain, daily,reserve,exposure, prior, attempts,count]=['headroom','daily','reserve','exposure','prior','attempts','count'].map(k=>number(profile?.[k]));
- if(!finite(remain)||(!finite(daily)&&profile?.daily!==''&&profile?.daily!==undefined)||!finite(exposure)||!finite(prior)
-   ||!finite(reserve,.01)||!Number.isInteger(attempts)||attempts<1||attempts>50||!Number.isInteger(count)||count<1||count>20)
-  return wait('Enter current loss headroom, a positive cushion, other risk, prior losses on this idea, and ideas/accounts to protect. Leave daily blank only if verified none applies.');
- const rawHeadroom=Math.min(remain,Number.isFinite(daily)?daily:remain)-exposure-reserve;
- // Prior losses already reduced current headroom. Reconstruct the original budget before subtracting them once.
- const ideaCap=Math.max(0,down((rawHeadroom+prior)/attempts,.01));
- const room=Math.max(0,clean(ideaCap-prior));
- if(!(room>0))return no('No idea risk remains after current exposure, the safety cushion and realized losses.',{ideaCap,room});
+ const budget=ideaBudget(profile,input.policyPercent??100);
+ if(budget.error)return wait(budget.error);
+ const {ideaCap,room,prior}=budget;
+ const count=number(profile.count);
+ if(!Number.isInteger(count)||count<1||count>20)return wait('Enter the number of accounts with identical current limits.');
+ if(!(room>0))return no('No idea risk remains under this policy after current exposure, cushion and realized losses.',{ideaCap,room});
  const [tick, value, min, step,cost]=['tick','value','min','step','cost'].map(k=>number(spec?.[k]));
  if(![tick,value,min,step].every(x=>finite(x,1e-12))||!finite(cost)||!aligned(min,step)||min<step)
   return {...wait('Confirm exact instrument tick, quote value per full point, venue minimum and increment, and total round-trip costs per unit.'),ideaCap,room};
