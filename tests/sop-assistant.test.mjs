@@ -52,9 +52,9 @@ test('public calendar handler fetches only the fixed government feed and fails c
  const f=t.mock.method(globalThis,'fetch',async()=>new Response(feed));
  const req=new Request('https://example.test/.netlify/functions/guide-catalysts');
  assert.equal((await calendar(req)).status,200);
- assert.equal(f.mock.calls[0].arguments[0],'https://www.bls.gov/schedule/news_release/bls.ics');
+ assert.deepEqual(f.mock.calls.map(c=>c.arguments[0]),['https://www.bls.gov/schedule/news_release/bls.ics','https://blsmon1.bls.gov/schedule/news_release/bls.ics']);
  assert.equal((await calendar(new Request(req.url+'?account=private'))).status,400);
- assert.equal(f.mock.callCount(),1);
+ assert.equal(f.mock.callCount(),2);
  f.mock.mockImplementation(async()=>new Response('',{status:403}));
  assert.equal((await calendar(req)).status,502);
 });

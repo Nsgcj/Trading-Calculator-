@@ -1,3 +1,4 @@
+import {parseBlsCalendar} from './calendar.mjs';
 import {assistantLabels, readSetup, applyApproved, nextSetupQuestion, selectReviewPlan, makeReviewPrompt, releaseOverlap} from './assistant.mjs';
 import {assess, defaults, horizons, hydrate, modes, steps, storageKey} from './model.mjs';
 
@@ -180,7 +181,7 @@ function resetAssistant(){
  $('setupShares').replaceChildren();
  $('checkCalendar').checked=false;
  $('calendarInputs').hidden=true;
- for(const id of ['tradeStart','tradeEnd','newsBefore','newsAfter'])$(id).value='';
+ for(const id of ['tradeStart','tradeEnd','newsBefore','newsAfter','blsUpload'])$(id).value='';
  suggestions={};invalidateReview();
 }
 function invalidateReview(){
@@ -278,20 +279,40 @@ $('runReview').addEventListener('click',async()=>{
  try{
   releaseOverlap([],start,end,before,after);
   renderCalendar(section+'<p>Checking '+source+'…</p>'+limit);
-  const response=await fetch('/.netlify/functions/guide-catalysts',{signal:AbortSignal.timeout(7000)});
+  const file=$('blsUpload').files[0];
+  let events, sourceNote;
+  if(file){
+   if(file.size>2_000_000)throw new Error('The calendar file is too large.');
+   events=parseBlsCalendar(await file.text());
+   sourceNote='Compared against the BLS file you supplied. The app cannot confirm when it was downloaded.';
+  }else{
+   let data;
+   try{
+    const response=await fetch('/.netlify/functions/guide-catalysts',{signal:AbortSignal.timeout(5500)});
+    if(!response.ok)throw new Error('BLS unavailable');
+    data=await response.json();
+    if(!Array.isArray(data.events)||!data.events.length||!Number.isFinite(Date.parse(data.checkedAt)))throw new Error('Malformed schedule');
+    events=data.events;
+    sourceNote='Feed fetched '+data.checkedAt;
+   }catch{
+    const response=await fetch('./bls-snapshot.json',{signal:AbortSignal.timeout(3000)});
+    if(!response.ok)throw new Error('The live feed is unavailable. Upload the official BLS .ics above to compare its schedule.');
+    data=await response.json();
+    const age=Date.now()-Date.parse(data.checkedAt);
+    if(!Number.isFinite(age)||age<0||age>86_400_000)throw new Error('The live feed is unavailable and the saved copy is stale. Upload the official BLS .ics above to check your window.');
+    events=data.events;
+    sourceNote='Live feed unavailable. Compared against an official BLS snapshot downloaded '+data.checkedAt+'. Recheck for schedule changes.';
+   }
+  }
   if(run!==generation)return;
-  if(!response.ok)throw new Error('The official BLS feed is unavailable. Check the source directly; this window is unverified.');
-  const data=await response.json();
-  if(run!==generation)return;
-  const {events,checkedAt}=data;
-  if(!Array.isArray(events)||!events.length||!Number.isFinite(Date.parse(checkedAt)))throw new Error('The calendar returned no verifiable schedule.');
+  if(!Array.isArray(events)||!events.length)throw new Error('The calendar returned no verifiable schedule.');
   const hits=releaseOverlap(events,start,end,before,after);
   const inCoverage=events[0].eastern.slice(0,10)<=start.slice(0,10)&&events.at(-1).eastern.slice(0,10)>=end.slice(0,10);
   const copy=hits.length?'<p><strong>Restricted-window overlap</strong> under your entered '+before+' minute before / '+after+
   ' minute after rule:</p><ul>'+hits.slice(0,24).map(h=>'<li>'+esc(h.title)+' · '+fmtEt(h.eastern)+'</li>').join('')+'</ul>':
   inCoverage?'<p>No BLS overlap found in the published feed for this window.</p>':
   '<p>The selected window extends outside this feed’s published dates. Treat it as unverified.</p>';
-  renderCalendar(section+copy+'<p>'+source+' · Feed fetched '+esc(checkedAt)+'</p>'+limit);
+  renderCalendar(section+copy+'<p>'+source+' · '+esc(sourceNote)+'</p>'+limit);
  }catch(error){
   if(run===generation)renderCalendar(section+'<p>'+esc(error.name==='TimeoutError'?'Calendar timed out; the window is unverified.':error.message)+'</p><p>'+source+'</p>'+limit);
  }

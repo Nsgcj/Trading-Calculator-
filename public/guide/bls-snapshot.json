@@ -1,0 +1,62 @@
+{
+ "source": "https://www.bls.gov/schedule/",
+ "checkedAt": "2026-12-02T20:42:55.365Z",
+ "events": [
+  {
+   "title": "Job Openings and Labor Turnover Survey",
+   "eastern": "2026-12-01T10:00"
+  },
+  {
+   "title": "Metropolitan Area Employment and Unemployment (Monthly)",
+   "eastern": "2026-12-02T10:00"
+  },
+  {
+   "title": "County Employment and Wages",
+   "eastern": "2026-12-02T10:00"
+  },
+  {
+   "title": "Employment Situation",
+   "eastern": "2026-12-04T08:30"
+  },
+  {
+   "title": "Productivity and Costs",
+   "eastern": "2026-12-08T08:30"
+  },
+  {
+   "title": "Consumer Price Index",
+   "eastern": "2026-12-10T08:30"
+  },
+  {
+   "title": "Real Earnings",
+   "eastern": "2026-12-10T08:30"
+  },
+  {
+   "title": "Producer Price Index",
+   "eastern": "2026-12-15T08:30"
+  },
+  {
+   "title": "Census of Fatal Occupational Injuries",
+   "eastern": "2026-12-16T10:00"
+  },
+  {
+   "title": "Employer Costs for Employee Compensation",
+   "eastern": "2026-12-16T10:00"
+  },
+  {
+   "title": "U.S. Import and Export Price Indexes",
+   "eastern": "2026-12-17T08:30"
+  },
+  {
+   "title": "Work Experience of the Population (Annual)",
+   "eastern": "2026-12-18T10:00"
+  },
+  {
+   "title": "State Employment and Unemployment (Monthly)",
+   "eastern": "2026-12-18T10:00"
+  },
+  {
+   "title": "Metropolitan Area Employment and Unemployment (Monthly)",
+   "eastern": "2026-12-30T10:00"
+  }
+ ]
+}

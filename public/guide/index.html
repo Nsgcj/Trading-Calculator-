@@ -32,6 +32,7 @@
 <div class="guide-field"><label for="tradeEnd">Planned end (Eastern)</label><input type="datetime-local" id="tradeEnd"></div>
 <div class="guide-field"><label for="newsBefore">Restricted minutes before release</label><input type="number" min="0" max="180" id="newsBefore"></div>
 <div class="guide-field"><label for="newsAfter">Restricted minutes after release</label><input type="number" min="0" max="180" id="newsAfter"></div>
+<div class="guide-field guide-wide"><label for="blsUpload">If the live feed is unavailable, use the official .ics file</label><input type="file" id="blsUpload" accept=".ics,text/calendar"><small><a href="https://www.bls.gov/schedule/news_release/bls.ics" target="_blank" rel="noopener noreferrer">Download the BLS calendar file</a> and choose it here. It stays in this tab.</small></div>
 </div></fieldset>
 <div class="assist-buttons"><button class="guide-primary" type="button" id="runReview">Run selected checks</button><button class="guide-secondary" type="button" id="copyReview">Copy for ChatGPT</button></div>
 <div class="guide-field" id="reviewCopyFallback" hidden><label for="reviewPrompt">Copy this prompt</label><textarea rows="6" readonly id="reviewPrompt"></textarea></div>

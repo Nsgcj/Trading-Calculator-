@@ -153,3 +153,7 @@ calendar check pulls the official BLS release schedule without transmitting
 trade inputs. The browser compares BLS releases to user-entered Eastern
 windows and buffers. No BLS overlap is not calendar clearance: Fed, earnings,
 and non-BLS events are not covered. No model API is enabled.
+
+If the BLS feed cannot be fetched, the guide identifies any recent bundled
+snapshot as such and stops using it after 24 hours; a fresh official .ics file
+can be compared locally without uploading it to a server.
