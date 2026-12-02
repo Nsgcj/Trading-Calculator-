@@ -228,6 +228,8 @@ function refreshWhenChanged(){
  const sig=profileSignature();if(sig===lastProfile)return;
  lastProfile=sig;showQuick();updateDetailed();
 }
+$('noDaily').addEventListener('change',()=>{if($('noDaily').checked)fill('daily','');refreshWhenChanged();});
+$('daily').addEventListener('input',()=>{if(get('daily')!=='')$('noDaily').checked=false;});
 for(const type of ['input','change','focusout']) document.addEventListener(type,refreshWhenChanged);
 window.addEventListener('pageshow',refreshWhenChanged);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWhenChanged();});
