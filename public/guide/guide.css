@@ -26,3 +26,5 @@ body{margin:0;background:radial-gradient(ellipse at 86% 6%,#192d39 0,transparent
 .guide-assistant h3{margin:.8em 0 .45em}.guide-assistant li,.guide-assistant a{overflow-wrap:anywhere}
 .guide-assistant #setupSuggestions:not(:empty),.guide-assistant #reviewOut:not(:empty){margin:12px 0;padding:12px;border:1px solid var(--g-line);border-radius:8px;background:var(--g-card)}
 @media(max-width:465px){.assist-shares{grid-template-columns:1fr}}
+
+#zoneGuideLink[hidden]{display:none!important} #zoneGuideLink{margin-top:10px}

@@ -135,6 +135,7 @@ function feedback() {
 function render(focus=false){
  const p=state.plans[state.mode];
  document.documentElement.dataset.guideMode=state.mode;
+ $('zoneGuideLink').hidden=state.mode!=='fundamental';
  $('modeButtons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode)));
  $('modeNote').textContent=modeDesc[state.mode];
  $('stepNav').innerHTML=steps.map((label,i)=>'<button type="button" data-step="'+i+'"'+(i===p.step?' aria-current="step"':'')+'><span class="guide-step-number">0'+(i+1)+'</span><span>'+label+'<small></small></span></button>').join('');

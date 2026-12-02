@@ -157,3 +157,12 @@ and non-BLS events are not covered. No model API is enabled.
 If the BLS feed cannot be fetched, the guide identifies any recent bundled
 snapshot as such and stops using it after 24 hours; a fresh official .ics file
 can be compared locally without uploading it to a server.
+
+**Fundamental Zone Planner** (`/guide/zones/`) sizes a single idea across
+multiple entries. Intraday entries share one explicitly buffered invalidation
+stop and use midpoint or VWAP, opposing range edge (or a recorded alternative),
+and an exact 75% / 12.5% / 12.5% split. Scalp rows require their own local
+invalidation and target references. The planner sizes down to legal increments,
+requires a cushion and can show optional trims without crediting unconfirmed
+fills. Public Vest ES-PERP specs are separate from CME MES; do not use futures
+chart prices on the perp without confirming the price basis.

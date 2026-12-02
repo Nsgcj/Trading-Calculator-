@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1320"><title>Fundamental Zone Planner | Risk Desk</title>
+<link rel="stylesheet" href="../guide.css"><link rel="stylesheet" href="./zones.css"><script type="module" src="./page.mjs"></script>
+</head><body><main class="guide-shell">
+<header class="guide-bar"><a class="guide-brand" href="../">← SOP Guide</a><span class="guide-local">FUNDAMENTAL ONLY · PLAN MODE</span></header>
+<div class="guide-intro"><div class="guide-kicker">SHARED RISK / ZONE MAP</div><h1>Risk the idea.<br><em>Size each zone.</em></h1><p>Map where the trade is wrong, size each planned fill from its stop, then check that both partial exits and the runner actually fit.</p></div>
+<div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
+<p id="notice" class="guide-mode-note" role="status"></p>
+<form id="zoneForm" novalidate>
+<section class="guide-panel zone-section"><div class="guide-kicker">01 / ACCOUNT LIMITS</div><h2>Leave room to be wrong.</h2>
+<p class="guide-step-note">Use current limits, not starting equity or an account fee. Set the number of ideas you want to leave room for, including this one.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="instrument">Chart / executable instrument</label><input id="instrument" maxlength="90" placeholder="e.g. MES chart / Vest ES-PERP execution"></div>
+<div class="guide-field"><label for="count">Accounts with identical limits</label><input id="count" type="number" min="1" max="20" value="1"><small>Same exposure across accounts is correlated. Calculate different limits separately.</small></div>
+<div class="guide-field"><label for="headroom">Remaining total headroom per account</label><input id="headroom" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="daily">Remaining daily limit, if applicable</label><input id="daily" type="number" step="any" inputmode="decimal"><small>Leave blank only if verified no daily cap applies.</small></div>
+<div class="guide-field"><label for="reserve">Safety cushion</label><input id="reserve" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="attempts">Ideas to allow room for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
+<div class="guide-field"><label for="exposure">Other open risk not in headroom</label><input id="exposure" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="prior">This idea’s losses already in headroom</label><input id="prior" type="number" step="any" inputmode="decimal"></div>
+</div></section>
+<section class="guide-panel zone-section"><div class="guide-kicker">02 / INVALIDATION AND RANGE</div><h2>Put the stop beyond the level.</h2>
+<p class="guide-step-note">Pick a buffer from the actual structure and venue price ticks. No buffer guarantees a wick won’t reach it. Don’t move the stop just to fit size.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="style">Style</label><select id="style"><option value="intraday">Intraday · shared setup stop</option><option value="scalp">Scalp · local stop and exits per zone</option></select></div>
+<div class="guide-field"><label for="side">Side</label><select id="side"><option value="long">Long</option><option value="short">Short</option></select></div>
+<div class="guide-field"><label for="buffer">Stop buffer beyond invalidation (ticks)</label><input id="buffer" type="number" min="1" max="1000"></div>
+<div class="guide-field"><label for="additional">How many distinct zones after the first?</label><input type="number" id="additional" value="0" min="0" max="11"><small>Combine overlapping OBs, bases and FVGs rather than counting the same level twice.</small></div>
+<div class="guide-fields guide-wide" id="rangeFields">
+<div class="guide-field"><label for="invalidation">Shared setup invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="low">Range low</label><input id="low" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="high">Range high</label><input id="high" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="tpBasis">TP1</label><select id="tpBasis"><option value="mid">Range midpoint (50%)</option><option value="vwap">Your recorded VWAP</option></select></div>
+<div class="guide-field" id="vwapField" hidden><label for="vwap">VWAP reference</label><input id="vwap" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="tp2Basis">TP2</label><select id="tp2Basis"><option value="edge">Opposing range edge</option><option value="fixed">Use a recorded level inside the range</option></select></div>
+<div class="guide-field" id="fixedField" hidden><label for="fixed">Recorded TP2 price</label><input id="fixed" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="trim">Optional trim % if a zone fails before the next</label><input id="trim" type="number" min="0" max="100" step="any" inputmode="decimal"><small>Illustrated at the next zone’s price only. Never counted as filled or as freed risk.</small></div>
+</div></div>
+<div id="zoneRows"></div>
+</section>
+<section class="guide-panel zone-section"><div class="guide-kicker">03 / EXECUTION SPECS</div><h2>Use the instrument you’ll actually trade.</h2>
+<p class="guide-step-note">The MES futures multiplier is not the Vest ES perpetual multiplier. If you chart one and execute the other, verify the live price basis and enter levels on the executable instrument.</p>
+<div class="zone-actions"><button type="button" class="guide-secondary" id="vest">Load public Vest ES-PERP specs</button></div>
+<p id="quoteNote" role="status"></p>
+<div class="guide-fields">
+<div class="guide-field"><label for="tick">Price tick</label><input id="tick" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="value">Quote currency per point per unit</label><input id="value" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="min">Minimum order quantity</label><input id="min" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="step">Quantity increment</label><input id="step" type="number" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="cost">Round-trip cost per unit, in quote currency</label><input id="cost" type="number" step="any" inputmode="decimal"><small>Include applicable fees, spread, funding and expected slippage. A real stop can lose more.</small></div>
+<div class="guide-field" id="vestCosts" hidden><label for="extras">Extra costs per unit beyond Vest taker fees</label><input id="extras" type="number" step="any" inputmode="decimal"><small>Set your estimate for spread, slippage and funding. Venue fees are estimated separately from public metadata, not a fill quote.</small></div>
+</div>
+</section>
+<div class="zone-actions"><button type="submit" class="guide-primary">Calculate zone and trim sizes →</button></div>
+</form>
+<section class="guide-panel zone-section" id="result" aria-live="polite" tabindex="-1" hidden></section>
+<p class="guide-disclaimer">Manual planning. No chart connection, automatic entries, leverage or liquidation verification, guarantee that a drawdown survives, or broker orders. A return target does not increase the risk budget.</p>
+</main></body></html>
