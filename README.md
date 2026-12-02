@@ -133,3 +133,13 @@ A published daily cap is different from the allowance remaining after today’s 
 - Playwright end-to-end tests on desktop and mobile; WCAG testing, security review and 100+ official contract test vectors.
 
 The **Codex enhancement brief** is in [`CODEX_HANDOFF.md`](./CODEX_HANDOFF.md).
+
+## Guided Trading SOP
+
+Open **SOP Guide** from the Risk Desk or visit `/guide/`. The guide walks through
+account rules, idea generation, entry and targets, risk, and review. Fundamental
+is the default and uses its own Volume Profile checklist. Chicken Man is a
+separate v1.0 reference mode and requires the trader to verify the original
+approved play and session rules. Drafts are stored separately in the current
+browser. No account is connected and no order can be submitted. The guide's
+linear USD risk check is not a margin, liquidation or broker sizing check.
