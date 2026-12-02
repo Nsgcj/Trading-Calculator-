@@ -37,6 +37,7 @@
             <div class="field"><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
             <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
           </div>
+          <p id="quickEarly" class="quick-status"></p>
           <p id="quickStatus" class="quick-status" role="status"></p>
           <div id="quickGrid" class="quick-grid" role="region" aria-label="Position sizes by stop distance" tabindex="0"></div>
           <div id="quickSelection" class="quick-selection" aria-live="polite"></div>
@@ -151,6 +152,7 @@
             <div class="field" id="targetModeField"><label for="targetMode">Take-profit method</label><select id="targetMode"><option value="stop">From stop distance</option><option value="budget">From drawdown budget</option></select></div>
           </div>
           <p class="micro-note" id="scenarioHelp" hidden>Automatic stop defaults to a 1% adverse move from entry.</p>
+          <p class="micro-note" id="ticketEarly" role="status"></p>
           <p class="micro-note" id="manualStopNote">Enter the technical invalidation price or distance to calculate the maximum position size.</p>
           <p class="micro-note" id="budgetStopNote" hidden>Enter the size you plan to trade. The calculated stop fits the selected loss budget after estimated costs and tick rounding.</p>
           <div class="field-row">

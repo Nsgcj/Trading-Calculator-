@@ -25,3 +25,9 @@
 
 .quick-map{border:1px solid var(--g-line);border-radius:8px;min-width:0;margin:10px 0;padding:12px}
 .quick-map legend{padding:0 5px;font-weight:700;color:var(--g-accent)}
+
+#basicRisk{margin:12px 0}
+#basicRisk p{margin:6px 0}
+#basicRisk .quick-cards{margin-top:8px}
+#basicRisk .quick-cards h3{font-size:.94rem}
+#noDaily{width:auto;min-height:auto;display:inline}

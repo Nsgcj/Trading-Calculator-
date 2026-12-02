@@ -419,6 +419,13 @@ function renderTicket(r){
  $('estimatedCosts').textContent=good?usd(r.roundTripCosts):'—';
  $('allocationUsed').textContent=good?usd(Math.max(0,r.budget-r.risk)):'—';
  const exits=exitInputs();
+ const entry=inputNumber('entry'), stop=inputNumber('stopInput');
+ const previewWidth=Number.isFinite(r.stopDistance)?r.stopDistance:
+  (exits.stopMode==='price'&&entry>0&&stop>0&&entry!==stop)?Math.abs(entry-stop):null;
+ const basic=[Number.isFinite(r.budget)?usd(r.budget)+' risk budget per idea':'Set valid account equity, floor and reserve',
+  previewWidth!==null?fmt(previewWidth,6)+' points to stop':null].filter(Boolean);
+ const next=!pending&&r.status==='BLOCKED'?r.errors?.[0]:!pending&&exits.stopMode==='price'&&!(stop>0)?'Enter the structural stop for distance.':null;
+ $('ticketEarly').textContent=basic.join(' · ')+(next?' · Next: '+next:'');
  const fixedSize=exits.stopMode==='budget';
  $('stopPriceLabel').textContent=exits.stopMode==='auto'?'Suggested stop-loss':'Stop-loss price';
  $('targetPriceLabel').textContent=exits.targetMode==='auto'?'Suggested take-profit':'Take-profit price';
