@@ -476,11 +476,9 @@ function refresh(){
  const now=Date.now();
  setStopLabel();updateTargetMode();
  if(document.activeElement!==$('dailyRemaining')) renderDailyRemaining();
- const r=sizePosition(params(state.modeFractions[state.mode],now));currentResult=r;
- renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now),now);
  const inputs=params(state.modeFractions[state.mode],now);
  const r=sizePosition(inputs);currentResult=r;
- renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now));
+ renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now),now);
  renderSummary(r);renderTicket(r);renderModes(now);renderUnits(r);
  quickSize.render({...inputs,specPending:Boolean(specRequest)},state.mode);
 }
