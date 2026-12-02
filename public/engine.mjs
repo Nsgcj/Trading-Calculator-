@@ -1,5 +1,5 @@
 /** Chicken Man Risk Desk - pure, deterministic sizing engine. No trading API or auto execution. */
-import { DEFAULT_CONTEST_ACCOUNT, PHIDIAS_ADVENT_2026, getContestInstrumentLimit, getContestStatus } from './contests.mjs';
+import { DEFAULT_CONTEST_ACCOUNT, PHIDIAS_ADVENT_2026, getContestInstrumentLimit, getContestStatus, getAdventSizingGate, ADVENT_PLAN_ONLY_MESSAGES } from './contests.mjs';
 
 export const MODES = Object.freeze({
   safe: { label: 'Very Safe', fraction: 0.02, explanation: '2% of usable drawdown' },
@@ -296,6 +296,11 @@ export function sizePosition(p) {
   const contest=isAdventContest(a);
   const contestId=PHIDIAS_ADVENT_2026.id;
   const contestLimit=contest?getContestInstrumentLimit(contestId,s):null;
+  const session=contest?getContestStatus(contestId,now):null;
+  const contestStatus=contest?session?.status??'unknown':undefined;
+  const contestGate=contest?getAdventSizingGate(session,now,a.adventPlatform):null;
+  const planOnly=contestGate!==null;
+  const h=getHeadroom(a), riskFraction=numeric(p.riskFraction), budget=getRiskBudget(a,riskFraction);
   const contestStatus=contest?getContestStatus(contestId,now)?.status??'unknown':undefined;
   const planOnly=contest && contestStatus!=='open';
   const h=getHeadroom(a), riskFraction=numeric(p.riskFraction), budget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
@@ -341,7 +346,7 @@ export function sizePosition(p) {
     headroom:h,
     budget,
     ...(contest?{
-      planOnly, contestStatus,
+      planOnly, contestStatus, contestGate,
       contestQuantityLimit:contestLimit?.maxQuantity,
       effectiveQuantityLimit:contestLimit && finiteNonnegative(maxQ) ? roundQuantityDown(maxQ,step) : undefined,
     }:{}),
@@ -446,7 +451,7 @@ export function sizePosition(p) {
   if (riskFraction>=0.25) warnings.push('High-risk mode: one adverse move could consume a large share of available drawdown.');
   if (!contest && !a.noDailyLimit && a.stage!=='personal' && (a.dailyRemaining==null || a.dailyRemaining==='')) warnings.push('Sizing uses remaining drawdown. Enter any separate daily loss allowance from your plan.');
   if (contest) warnings.push('Contest sizing covers one order. Apply a tighter remaining position cap if you have open exposure.');
-  if (planOnly) warnings.push('Contest session is inactive. This simulation is for planning only.');
+  if (planOnly) warnings.push(ADVENT_PLAN_ONLY_MESSAGES[contestGate]+' This simulation is for planning only.');
   const verified=Boolean(a.verified && specCurrent && !differentPlatform && !planOnly);
   return {
     status:verified?'CALCULATED':'VERIFY',warnings,errors,...resultContext,
