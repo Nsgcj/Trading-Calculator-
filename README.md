@@ -167,10 +167,11 @@ requires a cushion and can show optional trims without crediting unconfirmed
 fills. Public Vest ES-PERP specs are separate from CME MES; do not use futures
 chart prices on the perp without confirming the price basis.
 
-The top of the Fundamental Zone Planner has **Quick Allocation**: first entry,
-setup invalidation and count of distinct entries (including the first). It
-compares equal risk dollars at the base idea cap and a user-selected smaller
-countertrend cap. Current account inputs are still required for dollar sizing.
-Select which 30m, 15m or 5m structure governs; 1m is execution, not a trend
-classification. Copying the classification to the detailed scalp calculator
-respects the selected cap and does not invent local stops or targets.
+The Fundamental Zone Planner’s **Quick Allocation** first asks separately for
+the Daily/4H setup and trend. An aligned higher-timeframe setup can use its
+own levels. A separate 30m/15m scalp has its own entry, invalidation and count
+of distinct entry options. If it goes against the Daily/4H trend it uses the
+smaller chosen countertrend cap. Conflicting higher trends remain WAIT.
+The 5m and 1m charts refine execution rather than replace the setup map.
+Current account inputs are required for dollars, and transferring a setup to
+the detailed calculator never copies setup levels into local stops or targets.

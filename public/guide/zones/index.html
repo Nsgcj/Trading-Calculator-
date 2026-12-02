@@ -8,20 +8,41 @@
 <div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
 <p id="notice" class="guide-mode-note" role="status"></p>
 <section class="guide-panel zone-section" id="quick" aria-labelledby="quickHeading">
-<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">Three inputs. One idea budget.</h2>
-<p class="guide-step-note">Compare equal dollar-risk allocations before mapping every fill. Enter the first eligible price, the structure level that invalidates the idea, and how many distinct prices you can use.</p>
+<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">Higher timeframe first. Scalp levels second.</h2>
+<p class="guide-step-note">Record the Daily and 4H setup and trend separately. A bullish setup does not change a confirmed downtrend. Use the 5m to refine and the 1m to check execution, not to replace either setup map.</p>
+<fieldset class="quick-map"><legend>1 · Daily and 4H context</legend><div class="guide-fields">
+<div class="guide-field"><label for="dailySetup">Daily setup</label><select id="dailySetup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="dailyTrend">Daily trend</label><select id="dailyTrend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
+<div class="guide-field"><label for="h4Setup">4H setup</label><select id="h4Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="h4Trend">4H trend</label><select id="h4Trend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
+</div></fieldset>
+<fieldset class="quick-map"><legend>2 · Choose the source of this scalp</legend>
+<div class="guide-field"><label for="quickSource">Where does this setup come from?</label><select id="quickSource"><option value="">Choose one</option><option value="higher">Daily / 4H setup</option><option value="local">Separate 30m or 15m setup</option></select></div>
+</fieldset>
+<fieldset class="quick-map" id="quickMap" hidden><legend>Daily / 4H</legend>
+ <div class="guide-fields">
+ <div class="guide-field"><label for="quickEntry">Daily / 4H first entry</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="quickInv">Daily / 4H invalidation</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="quickCount">Distinct entries (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
+ </div></fieldset>
+ <div id="localBranch" hidden>
+<fieldset class="quick-map"><legend>3 · Separate scalp setup</legend>
+<p class="guide-step-note">Record the setup on the 30m or 15m chart whose levels you’ll use. If you also checked the other chart, record it here for context.</p>
 <div class="guide-fields">
-<div class="guide-field"><label for="quickEntry">First entry zone level</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="quickInv">Setup invalidation level</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="quickCount">Entry options (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
-</div>
-<details class="quick-context"><summary>Scalp structure and countertrend policy</summary>
-<p>Choose the frame governing this particular scalp. The 1m charts the trigger; it does not change the governing trend. Choose unclear if the relevant frames conflict or the structure isn’t confirmed.</p>
-<div class="guide-fields">
-<div class="guide-field"><label for="quickFrame">Governing scalp structure</label><select id="quickFrame"><option value="">Not selected</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option><option value="5m">5 minutes</option></select></div>
-<div class="guide-field"><label for="quickTrend">Direction on that frame</label><select id="quickTrend"><option value="">Not assessed</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear, range or conflicting</option></select></div>
+<div class="guide-field"><label for="m30Setup">30m setup</label><select id="m30Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="m15Setup">15m setup</label><select id="m15Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="quickFrame">Which chart defines these levels?</label><select id="quickFrame"><option value="">Choose one</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option></select></div>
+</div></fieldset>
+<fieldset class="quick-map" id="localMap" ><legend>Separate 30m / 15m</legend>
+ <div class="guide-fields">
+ <div class="guide-field"><label for="localEntry">Separate 30m / 15m first entry</label><input id="localEntry" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="localInv">Separate 30m / 15m invalidation</label><input id="localInv" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="localCount">Distinct entries (including the first)</label><input id="localCount" type="number" min="1" max="12" value="1"></div>
+ </div></fieldset>
+ </div>
+<details class="quick-context"><summary>Countertrend risk policy</summary>
 <div class="guide-field"><label for="quickFactor">Countertrend cap (% of base idea cap)</label><input id="quickFactor" type="number" min="0" max="100" step="any" value="50"><small>50% is an editable planning example, not a tested edge. Set 0 to disable.</small></div>
-</div></details>
+</details>
 <div id="quickOut" aria-live="polite"></div>
 <div class="zone-actions"><a href="#accountLimits" class="guide-secondary">Set or check current account limits ↓</a><button class="guide-primary" type="button" id="sendQuick" hidden>Use selected scalp plan in detailed calculator ↓</button></div>
 <p id="quickTransfer" role="status"></p>
