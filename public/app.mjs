@@ -4,6 +4,7 @@ import {getCurrentPrice,supportsCurrentPrice} from './quotes.mjs';
 import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,usd,fmt} from './engine.mjs';
 import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit,PHIDIAS_ADVENT_PLATFORM_LAUNCH,getAdventSizingGate,ADVENT_PLAN_ONLY_MESSAGES} from './contests.mjs';
 import {mergeVestAccounts,readVestRoster} from './vest-accounts.mjs';
+import {createQuickSize} from './quick-size-app.mjs';
 const STORAGE_KEY='chicken-man-riskdesk-v1';
 const $=id=>document.getElementById(id);
 const clone=o=>structuredClone(o);
@@ -68,6 +69,7 @@ function fillAccounts(){
  $('accountSelect').replaceChildren(...groups.values());
  if(!state.accounts.some(a=>a.id===state.accountId))state.accountId=state.accounts[0].id;
  $('accountSelect').value=state.accountId;
+ quickSize.syncAccounts($('accountSelect'));
 }
 const platformNames={
  vest:'Vest','perp-custom':'Custom Perpetuals',futures:'Futures',custom:'Personal / FX',hyperliquid:'Hyperliquid',
@@ -96,16 +98,24 @@ function fillInstruments(restoreAccountChoice=false){
  }
  $('instrumentSelect').replaceChildren(...groups.values());
  $('instrumentSelect').value=state.instrumentId;
+ quickSize.syncInstruments($('instrumentSelect'));
  $('instrumentAccount').textContent=`Sizing account: ${account.name}.`;
 }
-function selectAccount(id){
+function selectAccount(id,restoreInstrument=true){
  const previousInstrument=state.instrumentId;
  state.accountId=id;
  $('accountSelect').value=id;
- fillInstruments(true);
+ fillInstruments(restoreInstrument);
  syncAccountFields();
  if(previousInstrument!==state.instrumentId) syncSpecFields();
  save();refresh();
+}
+function selectInstrument(id){
+ const instrument=state.instruments.find(item=>item.id===id);
+ if(!instrument) return;
+ state.instrumentId=instrument.id;
+ fillInstruments();
+ syncSpecFields();save();refresh();
 }
 
 function contestStatusKey({status,session,nextSession},now){
@@ -468,7 +478,11 @@ function refresh(){
  if(document.activeElement!==$('dailyRemaining')) renderDailyRemaining();
  const r=sizePosition(params(state.modeFractions[state.mode],now));currentResult=r;
  renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now),now);
+ const inputs=params(state.modeFractions[state.mode],now);
+ const r=sizePosition(inputs);currentResult=r;
+ renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now));
  renderSummary(r);renderTicket(r);renderModes(now);renderUnits(r);
+ quickSize.render({...inputs,specPending:Boolean(specRequest)},state.mode);
 }
 function updateAccount(event){
  const account=selectedAccount();
@@ -557,13 +571,7 @@ function init(){
   selectAccount(PHIDIAS_ADVENT_2026.id);
   $('accountSelect').focus();
  });
- $('instrumentSelect').addEventListener('change',()=>{
-  const instrument=state.instruments.find(item=>item.id===$('instrumentSelect').value);
-  if(!instrument) return;
-  state.instrumentId=instrument.id;
-  fillInstruments();
-  syncSpecFields();save();refresh();
- });
+ $('instrumentSelect').addEventListener('change',()=>selectInstrument($('instrumentSelect').value));
  for(const mode of Object.keys(MODES))$('mode-'+mode).addEventListener('click',()=>setMode(mode));
  for(const k of ['equity','floor','reserve','dailyRemaining','maxQuantity'])$(k).addEventListener('input',updateAccount);
  $('accountVerified').addEventListener('change',updateAccount);
@@ -648,4 +656,12 @@ function init(){
   else renderContest(contest,now);
  },1000);
 }
+if(!state.quickSize || typeof state.quickSize!=='object' || Array.isArray(state.quickSize)) state.quickSize={};
+const quickSize=createQuickSize({
+ settings:state.quickSize,
+ save,
+ selectAccount:id=>selectAccount(id,false),
+ selectInstrument,
+ selectMode:setMode,
+});
 init();
