@@ -34,7 +34,6 @@ function sync(){
 }
 $('zoneForm').addEventListener('input',e=>{
  $('result').hidden=true;
- if(Object.values(profileIDs).includes(e.target.id))showQuick();
  if(['style','tpBasis','tp2Basis'].includes(e.target.id))sync();
  if(['instrument','tick','value','min','step','cost'].includes(e.target.id)){
   revision++; venue=null; $('vestCosts').hidden=true; $('quoteNote').textContent='';
@@ -145,6 +144,8 @@ function showQuick(){
  $('quickMap').hidden=get('quickSource')==='local';
  $('higherMapTitle').textContent=get('quickSource')==='higher'?'Daily / 4H levels':'Entry and invalidation';
  $('lowContext').hidden=get('quickSource')!=='local';
+ $('quickCountField').hidden=get('quickSource')==='local';
+ $('localCountField').hidden=get('quickSource')!=='local';
  $('localBranch').hidden=get('quickSource')!=='local';
  showRisk();
  const r=readQuick(), out=$('quickOut'), send=$('sendQuick');
@@ -168,8 +169,6 @@ function showQuick(){
  const pick=r[r.alignment];
  send.hidden=!pick||!pick.perZone;
 }
-for(const id of quickFields)$(id).addEventListener('input',showQuick);
-for(const id of ['headroom','reserve','count','attempts'])$(id).addEventListener('input',()=>{showQuick();updateDetailed();});
 $('zoneForm').addEventListener('input',()=>updateDetailed());
 $('additional').addEventListener('change',()=>updateDetailed());
 $('sendQuick').addEventListener('click',()=>{
@@ -188,11 +187,23 @@ function showRisk(detailed){
  const r=riskPreview({...base,ideas:base.attempts,accounts:base.count, noDaily:$('noDaily').checked,
   entry:get(prefix+'Entry'),invalidation:get(prefix+'Inv'),options:get(prefix+'Count'),counter:get('quickFactor')});
  const t=r.trend,c=r.counter;
+ const b=r.inputs, has=(v)=>Number.isFinite(v);
+ const terms=[];
+ if(has(b.total))terms.push(dollars(b.total)+' entered headroom');
+ if(has(b.daily))terms.push(dollars(b.daily)+' daily cap'+(b.limitSource==='daily'?' (limiting)':''));
+ if(has(b.reserve)&&b.reserve>0)terms.push(dollars(b.reserve)+' cushion');
+ if(has(b.exposure)&&b.exposure>0)terms.push(dollars(b.exposure)+' other open risk');
+ if(has(b.prior)&&b.prior>0)terms.push(dollars(b.prior)+' prior loss');
+ $('riskStrip').hidden=!t;
+ if(t){const dock=dollars(t.available)+' / idea · '+dollars(t.perZone)+' / zone · '+dollars(t.accountTotal)+' all accounts';
+ if($('riskStrip').textContent!==dock)$('riskStrip').textContent=dock;}
+
  const format=(title,b)=>'<article><h3>'+title+'</h3><p><strong>'+esc(dollars(b.available))+'</strong> per trade / account</p>'+
   '<p>'+esc(dollars(b.perZone))+' per zone / account</p>'+
   (b.accountTotal!==null?'<p>'+esc(dollars(b.accountTotal))+' across identical accounts / trade</p>':'')+'</article>';
  $('basicRisk').innerHTML='<div class="guide-callout"><strong>Basic risk preview</strong>'+
   (r.distance!==null?'<p>'+esc(fmt(r.distance))+' points from entry to invalidation, before any buffer.</p>':'')+
+  (t?'<p><strong>Using:</strong> '+esc(terms.join(' · '))+' · '+esc(fmt(b.ideas,0))+' ideas · '+esc(fmt(b.options,0))+' zones · '+esc(fmt(b.accounts,0))+' accounts.</p>':'')+
   (t?'<div class="quick-cards">'+format('Full base budget',t)+(c?format('Countertrend comparison',c):'')+'</div>':'')+
   (t&&r.outstanding.length?'<p><strong>Upper estimate only, not order size.</strong> Excludes: '+esc(r.outstanding.join(', '))+'.</p>':'')+
   (r.next?'<p><strong>Next:</strong> '+esc(r.next)+'</p>':'')+'</div>';
@@ -210,4 +221,15 @@ function showRisk(detailed){
   (next?'<p><strong>Next:</strong> '+esc(next)+'</p>':'');
 
 }
-showQuick();updateDetailed();
+// Some mobile restores and autofill paths update DOM values without an input event.
+const profileSignature=()=>[...Object.values(profileIDs),...quickFields].map(get).concat($('noDaily').checked).join('|');
+let lastProfile='';
+function refreshWhenChanged(){
+ const sig=profileSignature();if(sig===lastProfile)return;
+ lastProfile=sig;showQuick();updateDetailed();
+}
+for(const type of ['input','change','focusout']) document.addEventListener(type,refreshWhenChanged);
+window.addEventListener('pageshow',refreshWhenChanged);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshWhenChanged();});
+setInterval(()=>{if(!document.hidden)refreshWhenChanged();},260);
+refreshWhenChanged();

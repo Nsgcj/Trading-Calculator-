@@ -32,3 +32,16 @@ test('Quick Size returns engine account budget before valid stop widths',()=>{
  const p=buildQuickSizeGrid({account:{equity:100,floor:90,reserve:2},stopDistances:[],riskFraction:.5});
  assert.equal(p.currentBudget,4);assert.equal(p.rows.length,0);
 });
+
+test('the screenshot inputs use $60 headroom unless a different limiter actually applies',()=>{
+ const shown={headroom:60,reserve:0,ideas:3,options:1,accounts:1,counter:50,exposure:0,prior:0,noDaily:true};
+ const r=riskPreview(shown);
+ assert.equal(r.trend.available,20);
+ assert.equal(r.counter.available,10);
+ assert.equal(r.inputs.limitSource,'headroom');
+ const capped=riskPreview({...shown,daily:10,noDaily:false});
+ assert.equal(capped.trend.available,3.33);
+ assert.equal(capped.inputs.total,60);
+ assert.equal(capped.inputs.limitSource,'daily');
+ assert.equal(capped.inputs.rawLimit,10);
+});

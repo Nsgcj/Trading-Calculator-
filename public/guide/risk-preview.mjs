@@ -11,6 +11,8 @@ export function riskPreview(input={}){
  const hasIdeas=Number.isInteger(ideas)&&ideas>=1&&ideas<=50;
  const hasAccounts=Number.isInteger(accounts)&&accounts>=1&&accounts<=20;
  const limits=[total,daily].filter(nonneg);
+ const rawLimit=limits.length?Math.min(...limits):null;
+ const limitSource=rawLimit===null?null:nonneg(daily)&&(!nonneg(total)||daily<total)?'daily':'headroom';
  const outstanding=[];
  if(total===null)outstanding.push('total headroom');
  if(daily===null&&!input.noDaily)outstanding.push('daily cap, if any');
@@ -58,5 +60,5 @@ export function riskPreview(input={}){
    if(pos(stop)&&pos(unitRisk))qty={size:raw>=8*min?Number(raw.toPrecision(12)):0,stop,unitRisk};
   }
  }
- return {distance,side:distance===null?null:entry>invalidation?'long':'short',trend,counter:against,qty,qtyNext,next,outstanding,hasAccounts};
+ return {distance,side:distance===null?null:entry>invalidation?'long':'short',trend,counter:against,qty,qtyNext,next,outstanding,hasAccounts,inputs:{total,daily,reserve,exposure,prior,ideas,options,accounts,rawLimit,limitSource}};
 }

@@ -7,6 +7,7 @@
 <div class="guide-intro"><div class="guide-kicker">SHARED RISK / ZONE MAP</div><h1>Risk the idea.<br><em>Size each zone.</em></h1><p>Map where the trade is wrong, size each planned fill from its stop, then check that both partial exits and the runner actually fit.</p></div>
 <div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
 <p id="notice" class="guide-mode-note" role="status"></p>
+<div id="riskStrip" hidden aria-label="Live basic risk summary"></div>
 <section class="guide-panel zone-section" id="quick" aria-labelledby="quickHeading">
 <div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">See risk as you type.</h2>
 <p class="guide-step-note">See a dollar estimate from current headroom. Add prices for distance. Confirm timeframe context only when you need to classify the scalp.</p>
@@ -15,6 +16,8 @@
 <div class="guide-field"><label for="count">Accounts with identical limits</label><input id="count" type="number" min="1" max="20" value="1"></div>
 <div class="guide-field"><label for="attempts">Losing ideas to budget for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
 <div class="guide-field"><label for="reserve">Safety cushion per account</label><input id="reserve" type="number" min="0" step="any" inputmode="decimal"></div>
+<div class="guide-field" id="quickCountField"><label for="quickCount">Entry zones (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
+<div class="guide-field" id="localCountField" hidden><label for="localCount">Entry zones (including the first)</label><input id="localCount" type="number" min="1" max="12" value="1"></div>
 </div>
 <div id="basicRisk" aria-live="polite"></div>
 <fieldset class="quick-map"><legend>Setup levels (optional for a dollar estimate)</legend>
@@ -24,14 +27,14 @@
  <div class="guide-fields">
  <div class="guide-field"><label for="quickEntry">First entry</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
  <div class="guide-field"><label for="quickInv">Setup invalidation</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
- <div class="guide-field"><label for="quickCount">Distinct entries (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
+
  </div></fieldset>
  <div id="localBranch" hidden>
 <fieldset class="quick-map" id="localMap" ><legend>Separate 30m / 15m</legend>
  <div class="guide-fields">
  <div class="guide-field"><label for="localEntry">Separate 30m / 15m first entry</label><input id="localEntry" type="number" step="any" inputmode="decimal"></div>
  <div class="guide-field"><label for="localInv">Separate 30m / 15m invalidation</label><input id="localInv" type="number" step="any" inputmode="decimal"></div>
- <div class="guide-field"><label for="localCount">Distinct entries (including the first)</label><input id="localCount" type="number" min="1" max="12" value="1"></div>
+
  </div></fieldset>
  </div>
 <details class="quick-context" id="timeframeChecks"><summary>Confirm timeframes and compare trend vs. countertrend</summary>
