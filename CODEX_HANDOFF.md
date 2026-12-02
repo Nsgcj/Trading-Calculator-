@@ -8,6 +8,15 @@ Build a professional-grade, mobile-first, audit-friendly **multi-broker, multi-a
 
 PRIMARY PRINCIPLE: **A trade's structural/volatility-validated invalidation price determines stop distance; risk budget determines position size. Never move the stop merely to fit a desired size. If no legal minimum order meets budget, output NO TRADE.**
 
+## App-wide workflow standard
+
+**The Risk Desk should save the trader time and help avoid costly mistakes.** Apply this standard to every calculator, planner, account tool, and new workflow.
+
+- Start with the result the trader came for. Keep live workflows short, with the most useful action and its key numbers immediately visible. Put scenario inputs and advanced settings behind an optional control.
+- Carry forward the selected account, instrument, risk mode, and applicable saved settings. Fill in available, reliable quotes, contract specs, fees, limits, and session information, with the source or freshness visible where it affects the decision.
+- Require an input or confirmation only when it changes sizing, costs, eligibility, timing, or another material decision and the app cannot determine it reliably. Ask for the specific missing value at the point of use and explain what it changes.
+- Review every required field, click, and warning for the time it saves or the costly error it prevents. Make useful results easy to scan and copy. Keep live limits, missing data, and scenario assumptions clear.
+
 ## Current foundation
 
 An initial working offline web app and deterministic risk calculator exist in `public/` and `tests/`, deployed as static assets through `netlify.toml`. Read all existing files and run `npm test` before editing. Preserve working behavior and clean UI; iterate in PR-sized commits. Current demo profiles and Vest multiplier values must not be represented as verified live platform rules. No automatic trading.
