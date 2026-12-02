@@ -300,9 +300,6 @@ export function sizePosition(p) {
   const contestStatus=contest?session?.status??'unknown':undefined;
   const contestGate=contest?getAdventSizingGate(session,now,a.adventPlatform):null;
   const planOnly=contestGate!==null;
-  const h=getHeadroom(a), riskFraction=numeric(p.riskFraction), budget=getRiskBudget(a,riskFraction);
-  const contestStatus=contest?getContestStatus(contestId,now)?.status??'unknown':undefined;
-  const planOnly=contest && contestStatus!=='open';
   const h=getHeadroom(a), riskFraction=numeric(p.riskFraction), budget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
   const entry=numeric(p.entry), requested=numeric(p.stopInput), rr=numeric(p.rr);
   const budgetStop=p.stopMode==='budget', budgetTarget=p.targetMode==='budget';
