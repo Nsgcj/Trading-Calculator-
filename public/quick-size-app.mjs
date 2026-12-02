@@ -268,10 +268,11 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
   for (const input of [entry, equity, drawdown]) input.addEventListener('input', update);
   section.addEventListener('toggle', update);
   const openFromLink = () => { section.open = true; };
-  document.querySelector('.quick-shortcut').addEventListener('click', () => {
+  document.querySelector('a[href="#quick-size"]').addEventListener('click', () => {
     openFromLink();
     section.querySelector('summary').focus({ preventScroll: true });
   });
+  if (window.location.hash === '#quick-size') openFromLink();
   window.addEventListener('hashchange', () => {
     if (window.location.hash === '#quick-size') openFromLink();
   });

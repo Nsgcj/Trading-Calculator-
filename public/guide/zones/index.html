@@ -1,112 +1,36 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0c1320"><title>Fundamental Zone Planner | Risk Desk</title>
-<link rel="stylesheet" href="../guide.css"><link rel="stylesheet" href="./zones.css"><script type="module" src="./page.mjs"></script>
-</head><body><main class="guide-shell">
-<header class="guide-bar"><a class="guide-brand" href="../">← SOP Guide</a><span class="guide-local">FUNDAMENTAL ONLY · PLAN MODE</span></header>
-<div class="guide-intro"><div class="guide-kicker">SHARED RISK / ZONE MAP</div><h1>Risk the idea.<br><em>Size each zone.</em></h1><p>Map where the trade is wrong, size each planned fill from its stop, then check that both partial exits and the runner actually fit.</p></div>
-<div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
-<p id="notice" class="guide-mode-note" role="status"></p>
-<div id="riskStrip" hidden aria-label="Live basic risk summary"></div>
-<section class="guide-panel zone-section" id="quick" aria-labelledby="quickHeading">
-<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">See risk as you type.</h2>
-<p class="guide-step-note">See a dollar estimate from current headroom. Add prices for distance. Confirm timeframe context only when you need to classify the scalp.</p>
-<div class="guide-fields" id="basicAccount">
-<div class="guide-field"><label for="headroom">Current loss headroom per account</label><input id="headroom" type="number" min="0" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="count">Accounts with identical limits</label><input id="count" type="number" min="1" max="20" value="1"></div>
-<div class="guide-field"><label for="attempts">Losing ideas to budget for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
-<div class="guide-field"><label for="reserve">Safety cushion per account</label><input id="reserve" type="number" min="0" step="any" inputmode="decimal"></div>
-<div class="guide-field" id="quickCountField"><label for="quickCount">Entry zones (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
-<div class="guide-field" id="localCountField" hidden><label for="localCount">Entry zones (including the first)</label><input id="localCount" type="number" min="1" max="12" value="1"></div>
-</div>
-<div id="basicRisk" aria-live="polite"></div>
-<fieldset class="quick-map"><legend>Setup levels (optional for a dollar estimate)</legend>
-<div class="guide-field"><label for="quickSource">Where does this setup come from?</label><select id="quickSource"><option value="">Basic estimate only</option><option value="higher">Daily / 4H setup</option><option value="local">Separate 30m or 15m setup</option></select></div>
-</fieldset>
-<fieldset class="quick-map" id="quickMap"><legend id="higherMapTitle">Entry and invalidation</legend>
- <div class="guide-fields">
- <div class="guide-field"><label for="quickEntry">First entry</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
- <div class="guide-field"><label for="quickInv">Setup invalidation</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
-
- </div></fieldset>
- <div id="localBranch" hidden>
-<fieldset class="quick-map" id="localMap" ><legend>Separate 30m / 15m</legend>
- <div class="guide-fields">
- <div class="guide-field"><label for="localEntry">Separate 30m / 15m first entry</label><input id="localEntry" type="number" step="any" inputmode="decimal"></div>
- <div class="guide-field"><label for="localInv">Separate 30m / 15m invalidation</label><input id="localInv" type="number" step="any" inputmode="decimal"></div>
-
- </div></fieldset>
- </div>
-<details class="quick-context" id="timeframeChecks"><summary>Confirm timeframes and compare trend vs. countertrend</summary>
-<fieldset class="quick-map"><legend>Daily and 4H context</legend><div class="guide-fields">
-<div class="guide-field"><label for="dailySetup">Daily setup</label><select id="dailySetup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="dailyTrend">Daily trend</label><select id="dailyTrend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
-<div class="guide-field"><label for="h4Setup">4H setup</label><select id="h4Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="h4Trend">4H trend</label><select id="h4Trend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
-</div></fieldset>
-<div id="lowContext" hidden><fieldset class="quick-map"><legend>Separate scalp setup</legend>
-<p class="guide-step-note">Record the setup on the 30m or 15m chart whose levels you’ll use. If you also checked the other chart, record it here for context.</p>
-<div class="guide-fields">
-<div class="guide-field"><label for="m30Setup">30m setup</label><select id="m30Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="m15Setup">15m setup</label><select id="m15Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="quickFrame">Which chart defines these levels?</label><select id="quickFrame"><option value="">Choose one</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option></select></div>
-</div></fieldset>
-</div>
-
-<div class="guide-field"><label for="quickFactor">Countertrend cap (% of base idea cap)</label><input id="quickFactor" type="number" min="0" max="100" step="any" value="50"><small>50% is an editable planning example, not a tested edge. Set 0 to disable.</small></div>
-<div id="quickOut" aria-live="polite"></div></details>
-<div class="zone-actions"><a href="#accountLimits" class="guide-secondary">Refine account limits and order size ↓</a><button class="guide-primary" type="button" id="sendQuick" hidden>Use selected scalp plan in detailed calculator ↓</button></div>
-<p id="quickTransfer" role="status"></p>
+<meta name="theme-color" content="#0c1320"><title>Zone Planner | Risk Desk</title>
+<link rel="stylesheet" href="../guide.css"><link rel="stylesheet" href="./one-setup.css"><script type="module" src="./one-page.mjs"></script>
+</head><body><main class="guide-shell simple">
+<header class="guide-bar"><a class="guide-brand" href="../../">← Risk Desk</a><span class="guide-local">FUNDAMENTAL SOP</span></header>
+<div class="simple-intro"><h1>Zone Planner</h1><p>One setup. Size it across your accounts.</p></div>
+<section class="guide-panel" aria-label="Trading accounts"><details id="accountPicker"><summary id="accountSummary">Select saved accounts</summary><div id="accounts"></div><a href="../../#accountSelect">Edit account profiles in Risk Desk</a></details>
 </section>
-<form id="zoneForm" novalidate>
-<section class="guide-panel zone-section" id="accountLimits"><div class="guide-kicker">01 / ACCOUNT LIMITS</div><h2>Leave room to be wrong.</h2>
-<p class="guide-step-note">Use current limits, not starting equity or an account fee. Set the number of ideas you want to leave room for, including this one.</p>
+<section class="guide-panel" aria-labelledby="setupTitle">
+<h2 id="setupTitle">1. Map the setup</h2>
 <div class="guide-fields">
-<div class="guide-field"><label for="instrument">Chart / executable instrument</label><input id="instrument" maxlength="90" placeholder="e.g. MES chart / Vest ES-PERP execution"></div>
-
-
-<div class="guide-field"><label for="daily">Remaining daily limit, if applicable</label><input id="daily" type="number" step="any" inputmode="decimal"><small>Leave blank only if verified no daily cap applies.</small><label for="noDaily"><input id="noDaily" type="checkbox"> No separate daily cap confirmed</label></div>
-
-
-<div class="guide-field"><label for="exposure">Other open risk not in headroom</label><input id="exposure" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="prior">This idea’s losses already in headroom</label><input id="prior" type="number" step="any" inputmode="decimal"></div>
-</div></section>
-<section class="guide-panel zone-section" id="detailedStructure"><div class="guide-kicker">02 / INVALIDATION AND RANGE</div><h2>Put the stop beyond the level.</h2>
-<p class="guide-step-note">Pick a buffer from the actual structure and venue price ticks. No buffer guarantees a wick won’t reach it. Don’t move the stop just to fit size.</p>
-<div class="guide-fields">
-<div class="guide-field"><label for="style">Style</label><select id="style"><option value="intraday">Intraday · shared setup stop</option><option value="scalp">Scalp · local stop and exits per zone</option></select></div>
-<div class="guide-field"><label for="side">Side</label><select id="side"><option value="long">Long</option><option value="short">Short</option></select></div>
-<div class="guide-field"><label for="buffer">Stop buffer beyond invalidation (ticks)</label><input id="buffer" type="number" min="1" max="1000"></div>
-<div class="guide-field"><label for="additional">How many distinct zones after the first?</label><input type="number" id="additional" value="0" min="0" max="11"><small>Combine overlapping OBs, bases and FVGs rather than counting the same level twice.</small></div>
-<div class="guide-fields guide-wide" id="rangeFields">
-<div class="guide-field"><label for="invalidation">Shared setup invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="low">Range low</label><input id="low" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="high">Range high</label><input id="high" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="tpBasis">TP1</label><select id="tpBasis"><option value="mid">Range midpoint (50%)</option><option value="vwap">Your recorded VWAP</option></select></div>
-<div class="guide-field" id="vwapField" hidden><label for="vwap">VWAP reference</label><input id="vwap" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="tp2Basis">TP2</label><select id="tp2Basis"><option value="edge">Opposing range edge</option><option value="fixed">Use a recorded level inside the range</option></select></div>
-<div class="guide-field" id="fixedField" hidden><label for="fixed">Recorded TP2 price</label><input id="fixed" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="trim">Optional trim % if a zone fails before the next</label><input id="trim" type="number" min="0" max="100" step="any" inputmode="decimal"><small>Illustrated at the next zone’s price only. Never counted as filled or as freed risk.</small></div>
-</div></div>
-<div class="guide-field"><label for="detailPolicy">Detailed idea cap (% of base)</label><input id="detailPolicy" type="number" min="0" max="100" step="any" value="100"><small>The quick scalp transfer carries its selected trend or countertrend cap into detailed sizing.</small></div>
-<div id="zoneRows"></div>
-</section>
-<section class="guide-panel zone-section"><div class="guide-kicker">03 / EXECUTION SPECS</div><h2>Use the instrument you’ll actually trade.</h2>
-<p class="guide-step-note">The MES futures multiplier is not the Vest ES perpetual multiplier. If you chart one and execute the other, verify the live price basis and enter levels on the executable instrument.</p>
-<div class="zone-actions"><button type="button" class="guide-secondary" id="vest">Load public Vest ES-PERP specs</button></div>
-<p id="quoteNote" role="status"></p>
-<div class="guide-fields">
-<div class="guide-field"><label for="tick">Price tick</label><input id="tick" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="value">Quote currency per point per unit</label><input id="value" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="min">Minimum order quantity</label><input id="min" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="step">Quantity increment</label><input id="step" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="cost">Round-trip cost per unit, in quote currency</label><input id="cost" type="number" step="any" inputmode="decimal"><small>Include applicable fees, spread, funding and expected slippage. A real stop can lose more.</small></div>
-<div class="guide-field" id="vestCosts" hidden><label for="extras">Extra costs per unit beyond Vest taker fees</label><input id="extras" type="number" step="any" inputmode="decimal"><small>Set your estimate for spread, slippage and funding. Venue fees are estimated separately from public metadata, not a fill quote.</small></div>
+<div class="guide-field"><label for="chart">Chart instrument</label><select id="chart"></select></div>
+<div class="guide-field"><label for="attempts">Ideas to leave room for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
+<div class="guide-field"><label for="entry">Main entry</label><input id="entry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7401.00"></div>
+<div class="guide-field"><label for="invalidation">Main invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal" placeholder="e.g. 7380.50"></div>
 </div>
+<div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add an entry zone</button></div>
+<div id="additional"></div>
+<details id="structure"><summary>Daily / 4H trend and 30m / 15m pullbacks</summary>
+<p>One setup: the Daily and 4H frame the trade; 30m and 15m refine entries within it. The 1m is the execution trigger.</p>
+<div class="guide-fields" id="context"></div>
+<div id="contextNote" role="status"></div></details>
+<details id="pullbacks"><summary>Add scalp invalidation and targets inside this setup</summary>
+<p>Use the 30m or 15m pullback level for that entry. The scalp stop must stay inside the main range. The chart levels are yours to confirm.</p>
+<div id="pullbackFields"></div></details>
+<details><summary>Adjust stop buffer</summary><div class="guide-field"><label for="buffer">Intraday buffer (ticks beyond invalidation)</label><input type="number" id="buffer" value="2" min="1" max="100"><small>Default is a two-tick planning suggestion, not protection against a wick. Scalp preview uses one tick beyond the local level. Both round away from invalidation.</small></div></details>
 </section>
-<div id="detailEarly" class="guide-callout" aria-live="polite"></div>
-<div class="zone-actions"><button type="submit" class="guide-primary">Calculate zone and trim sizes →</button></div>
-</form>
-<section class="guide-panel zone-section" id="result" aria-live="polite" tabindex="-1" hidden></section>
-<p class="guide-disclaimer">Manual planning. No chart connection, automatic entries, leverage or liquidation verification, guarantee that a drawdown survives, or broker orders. A return target does not increase the risk budget.</p>
+<section class="guide-panel" aria-labelledby="accountTitle">
+<h2 id="accountTitle">2. Size it by account</h2>
+<div id="mixed" hidden><label class="guide-check"><input id="samePrices" type="checkbox"><span>The price levels entered apply on the selected execution contracts.</span></label><small>Futures and perps can quote different prices. Plan separately if the levels differ.</small></div>
+<div id="sizes" aria-live="polite"></div>
+<p class="guide-disclaimer">Planning estimates, not orders. The account’s saved drawdown and limits are used; correct them when they change. Sizes include modeled costs, not a guarantee of a fill or stop price.</p>
+</section>
+<footer><a href="../">Full SOP Guide</a> · <a href="./advanced.html">Previous advanced planner</a></footer>
 </main></body></html>

@@ -13,17 +13,17 @@
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="Risk Desk home"><span class="brand-icon">C<span class="corner">M</span></span><span><strong>CHICKEN MAN</strong><small>RISK DESK <span class="edition">/ 01</span></small></span></a>
-      <nav class="desk-nav" aria-label="Main navigation"><a href="./" aria-current="page">Risk Calculator</a><a href="./guide/">SOP Guide</a><a href="./planner/">Trade Planner</a><a href="./planner/stack/">Stack Planner</a><a href="./planner/vest/">Vest Accounts</a><a href="./planner/compound/">Compound Calculator</a></nav>
+      <nav class="desk-nav" aria-label="Main navigation"><a class="primary-planner-link" href="./guide/zones/">Zone Planner</a><details class="other-tools"><summary>Other tools</summary><div><a href="./" aria-current="page">Risk Calculator</a><a href="./guide/">Full SOP Guide</a><a href="./planner/">Trade Planner</a><a href="./planner/stack/">Stack Planner</a><a href="./planner/vest/">Vest Accounts</a><a href="./planner/compound/">Compound Calculator</a></div></details></nav>
       <div class="topbar-actions"><span class="pill muted">LOCAL-FIRST</span><button type="button" id="resetBtn" class="text-button" title="Restore the original demo settings">Reset demo</button></div>
     </header>
 
     <main>
       <div class="hero">
-        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/">Start guided plan <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick Size <span aria-hidden="true">↓</span></a></div>
+        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick Size <span aria-hidden="true">↓</span></a></div>
         <div class="hero-guide"><span>01 / THE OPERATING RULE</span><p>Define the structural stop → calculate your permitted loss → round quantity <b>down</b> to the platform's unit step.</p><small>If the minimum order is too large, the correct position is <b>NO TRADE</b>.</small></div>
       </div>
 
-      <details id="quick-size" class="panel quick-size" open>
+      <details id="quick-size" class="panel quick-size">
         <summary class="quick-heading">
           <h2>Quick Size</h2>
         </summary>
