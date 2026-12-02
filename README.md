@@ -175,3 +175,9 @@ smaller chosen countertrend cap. Conflicting higher trends remain WAIT.
 The 5m and 1m charts refine execution rather than replace the setup map.
 Current account inputs are required for dollars, and transferring a setup to
 the detailed calculator never copies setup levels into local stops or targets.
+
+Sizing views show partial results immediately. Zone Planner starts with current
+headroom, account count and entry options. It labels a budget as an upper
+estimate while applicable limits are missing and keeps individual size and
+order checks separate. Guided SOP and Quick Size retain their current budget
+and prompt for the next missing input rather than waiting on the full form.

@@ -35,6 +35,9 @@ export function buildQuickSizeGrid({
   if (!widths.length || widths.length > 6 || widths.some(width => !Number.isFinite(width) || width <= 0)) {
     errors.push('Enter one to six positive stop widths, separated by commas.');
   }
+  // The account budget is independent of the stop widths. Reuse engine clamps even if the widths are unfinished.
+  output.currentBudget = sizePosition({account,instrument,side,riskFraction,slippageTicks,spreadTicks,
+    feePerUnit,stressExtraTicks,now,distanceOnly:true,stopMode:'points',stopInput:NaN,targetMode:'none'}).budget;
   if (errors.length) return output;
 
   output.columns = [...new Set(widths)].map((distance, index) => ({

@@ -8,31 +8,25 @@
 <div class="zone-actions"><button type="button" class="guide-secondary" id="example">Load CJ’s example</button><button type="button" class="guide-secondary" id="copyDraft">Use my Fundamental guide draft</button></div>
 <p id="notice" class="guide-mode-note" role="status"></p>
 <section class="guide-panel zone-section" id="quick" aria-labelledby="quickHeading">
-<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">Higher timeframe first. Scalp levels second.</h2>
-<p class="guide-step-note">Record the Daily and 4H setup and trend separately. A bullish setup does not change a confirmed downtrend. Use the 5m to refine and the 1m to check execution, not to replace either setup map.</p>
-<fieldset class="quick-map"><legend>1 · Daily and 4H context</legend><div class="guide-fields">
-<div class="guide-field"><label for="dailySetup">Daily setup</label><select id="dailySetup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="dailyTrend">Daily trend</label><select id="dailyTrend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
-<div class="guide-field"><label for="h4Setup">4H setup</label><select id="h4Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="h4Trend">4H trend</label><select id="h4Trend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
-</div></fieldset>
-<fieldset class="quick-map"><legend>2 · Choose the source of this scalp</legend>
-<div class="guide-field"><label for="quickSource">Where does this setup come from?</label><select id="quickSource"><option value="">Choose one</option><option value="higher">Daily / 4H setup</option><option value="local">Separate 30m or 15m setup</option></select></div>
+<div class="guide-kicker">QUICK ALLOCATION</div><h2 id="quickHeading">See risk as you type.</h2>
+<p class="guide-step-note">See a dollar estimate from current headroom. Add prices for distance. Confirm timeframe context only when you need to classify the scalp.</p>
+<div class="guide-fields" id="basicAccount">
+<div class="guide-field"><label for="headroom">Current loss headroom per account</label><input id="headroom" type="number" min="0" step="any" inputmode="decimal"></div>
+<div class="guide-field"><label for="count">Accounts with identical limits</label><input id="count" type="number" min="1" max="20" value="1"></div>
+<div class="guide-field"><label for="attempts">Losing ideas to budget for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
+<div class="guide-field"><label for="reserve">Safety cushion per account</label><input id="reserve" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<div id="basicRisk" aria-live="polite"></div>
+<fieldset class="quick-map"><legend>Setup levels (optional for a dollar estimate)</legend>
+<div class="guide-field"><label for="quickSource">Where does this setup come from?</label><select id="quickSource"><option value="">Basic estimate only</option><option value="higher">Daily / 4H setup</option><option value="local">Separate 30m or 15m setup</option></select></div>
 </fieldset>
-<fieldset class="quick-map" id="quickMap" hidden><legend>Daily / 4H</legend>
+<fieldset class="quick-map" id="quickMap"><legend id="higherMapTitle">Entry and invalidation</legend>
  <div class="guide-fields">
- <div class="guide-field"><label for="quickEntry">Daily / 4H first entry</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
- <div class="guide-field"><label for="quickInv">Daily / 4H invalidation</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="quickEntry">First entry</label><input id="quickEntry" type="number" step="any" inputmode="decimal"></div>
+ <div class="guide-field"><label for="quickInv">Setup invalidation</label><input id="quickInv" type="number" step="any" inputmode="decimal"></div>
  <div class="guide-field"><label for="quickCount">Distinct entries (including the first)</label><input id="quickCount" type="number" min="1" max="12" value="1"></div>
  </div></fieldset>
  <div id="localBranch" hidden>
-<fieldset class="quick-map"><legend>3 · Separate scalp setup</legend>
-<p class="guide-step-note">Record the setup on the 30m or 15m chart whose levels you’ll use. If you also checked the other chart, record it here for context.</p>
-<div class="guide-fields">
-<div class="guide-field"><label for="m30Setup">30m setup</label><select id="m30Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="m15Setup">15m setup</label><select id="m15Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
-<div class="guide-field"><label for="quickFrame">Which chart defines these levels?</label><select id="quickFrame"><option value="">Choose one</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option></select></div>
-</div></fieldset>
 <fieldset class="quick-map" id="localMap" ><legend>Separate 30m / 15m</legend>
  <div class="guide-fields">
  <div class="guide-field"><label for="localEntry">Separate 30m / 15m first entry</label><input id="localEntry" type="number" step="any" inputmode="decimal"></div>
@@ -40,11 +34,25 @@
  <div class="guide-field"><label for="localCount">Distinct entries (including the first)</label><input id="localCount" type="number" min="1" max="12" value="1"></div>
  </div></fieldset>
  </div>
-<details class="quick-context"><summary>Countertrend risk policy</summary>
+<details class="quick-context" id="timeframeChecks"><summary>Confirm timeframes and compare trend vs. countertrend</summary>
+<fieldset class="quick-map"><legend>Daily and 4H context</legend><div class="guide-fields">
+<div class="guide-field"><label for="dailySetup">Daily setup</label><select id="dailySetup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="dailyTrend">Daily trend</label><select id="dailyTrend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
+<div class="guide-field"><label for="h4Setup">4H setup</label><select id="h4Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="h4Trend">4H trend</label><select id="h4Trend"><option value="">Choose one</option><option value="up">Uptrend</option><option value="down">Downtrend</option><option value="unclear">Unclear / range</option></select></div>
+</div></fieldset>
+<div id="lowContext" hidden><fieldset class="quick-map"><legend>Separate scalp setup</legend>
+<p class="guide-step-note">Record the setup on the 30m or 15m chart whose levels you’ll use. If you also checked the other chart, record it here for context.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="m30Setup">30m setup</label><select id="m30Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="m15Setup">15m setup</label><select id="m15Setup"><option value="">Choose one</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="unclear">Unclear / no setup</option></select></div>
+<div class="guide-field"><label for="quickFrame">Which chart defines these levels?</label><select id="quickFrame"><option value="">Choose one</option><option value="30m">30 minutes</option><option value="15m">15 minutes</option></select></div>
+</div></fieldset>
+</div>
+
 <div class="guide-field"><label for="quickFactor">Countertrend cap (% of base idea cap)</label><input id="quickFactor" type="number" min="0" max="100" step="any" value="50"><small>50% is an editable planning example, not a tested edge. Set 0 to disable.</small></div>
-</details>
-<div id="quickOut" aria-live="polite"></div>
-<div class="zone-actions"><a href="#accountLimits" class="guide-secondary">Set or check current account limits ↓</a><button class="guide-primary" type="button" id="sendQuick" hidden>Use selected scalp plan in detailed calculator ↓</button></div>
+<div id="quickOut" aria-live="polite"></div></details>
+<div class="zone-actions"><a href="#accountLimits" class="guide-secondary">Refine account limits and order size ↓</a><button class="guide-primary" type="button" id="sendQuick" hidden>Use selected scalp plan in detailed calculator ↓</button></div>
 <p id="quickTransfer" role="status"></p>
 </section>
 <form id="zoneForm" novalidate>
@@ -52,11 +60,11 @@
 <p class="guide-step-note">Use current limits, not starting equity or an account fee. Set the number of ideas you want to leave room for, including this one.</p>
 <div class="guide-fields">
 <div class="guide-field"><label for="instrument">Chart / executable instrument</label><input id="instrument" maxlength="90" placeholder="e.g. MES chart / Vest ES-PERP execution"></div>
-<div class="guide-field"><label for="count">Accounts with identical limits</label><input id="count" type="number" min="1" max="20" value="1"><small>Same exposure across accounts is correlated. Calculate different limits separately.</small></div>
-<div class="guide-field"><label for="headroom">Remaining total headroom per account</label><input id="headroom" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="daily">Remaining daily limit, if applicable</label><input id="daily" type="number" step="any" inputmode="decimal"><small>Leave blank only if verified no daily cap applies.</small></div>
-<div class="guide-field"><label for="reserve">Safety cushion</label><input id="reserve" type="number" step="any" inputmode="decimal"></div>
-<div class="guide-field"><label for="attempts">Ideas to allow room for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
+
+
+<div class="guide-field"><label for="daily">Remaining daily limit, if applicable</label><input id="daily" type="number" step="any" inputmode="decimal"><small>Leave blank only if verified no daily cap applies.</small><label for="noDaily"><input id="noDaily" type="checkbox"> No separate daily cap confirmed</label></div>
+
+
 <div class="guide-field"><label for="exposure">Other open risk not in headroom</label><input id="exposure" type="number" step="any" inputmode="decimal"></div>
 <div class="guide-field"><label for="prior">This idea’s losses already in headroom</label><input id="prior" type="number" step="any" inputmode="decimal"></div>
 </div></section>
@@ -93,6 +101,7 @@
 <div class="guide-field" id="vestCosts" hidden><label for="extras">Extra costs per unit beyond Vest taker fees</label><input id="extras" type="number" step="any" inputmode="decimal"><small>Set your estimate for spread, slippage and funding. Venue fees are estimated separately from public metadata, not a fill quote.</small></div>
 </div>
 </section>
+<div id="detailEarly" class="guide-callout" aria-live="polite"></div>
 <div class="zone-actions"><button type="submit" class="guide-primary">Calculate zone and trim sizes →</button></div>
 </form>
 <section class="guide-panel zone-section" id="result" aria-live="polite" tabindex="-1" hidden></section>

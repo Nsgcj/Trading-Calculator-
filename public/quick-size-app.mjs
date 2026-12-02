@@ -155,7 +155,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
         button.type = 'button';
         button.dataset.status = result.status.toLowerCase();
         button.setAttribute('aria-pressed', 'false');
-        const detail = result.quantity === undefined ? 'Check limits'
+        const detail = result.quantity === undefined ? (result.errors?.[0]||'Check limits')
           : `${result.status === 'VERIFY' ? 'Est. ' : ''}${money(result.risk)} loss`;
         const quantity = resultLabel(result, unit);
         button.append(make('strong', quantity), make('small', result.planOnly ? 'Planning only' : detail));
@@ -207,6 +207,9 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
     }
     status.classList.toggle('quick-error', Boolean(issues.length));
     status.textContent = messages.join(' ');
+    byId('quickEarly').textContent = Number.isFinite(report.currentBudget)
+      ? 'Current idea budget: '+money(report.currentBudget)+' per account, before choosing a stop width.'
+      : 'To estimate a dollar budget, enter current account equity, failure floor and reserve.';
     grid.hidden = !report.rows.length;
     selection.hidden = grid.hidden;
     if (grid.hidden) {

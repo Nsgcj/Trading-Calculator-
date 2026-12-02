@@ -117,6 +117,21 @@ function save() {
 }
 function feedback() {
  const p=state.plans[state.mode], r=assess(p,state.mode);
+ const getNum=k=>p[k]!==''&&Number.isFinite(Number(p[k]))&&Number(p[k])>=0?Number(p[k]):null;
+ const limits=['remaining','daily'].map(getNum).filter(v=>v!==null);
+ const cap=getNum('ideaCap'), entry=getNum('entry'), hardStop=getNum('stop');
+ const adjust=r.headroom===null&&limits.length?Math.max(0,Math.min(...limits)-(getNum('exposure')??0)-(getNum('reserve')??0)):null;
+ const upper=r.headroom===null?(adjust!==null&&cap!==null?Math.min(adjust,cap):adjust??cap):null;
+ const detail=[];
+ if(r.headroom!==null)detail.push(money(r.headroom)+' account headroom');
+ if(r.allowed!==null)detail.push(money(r.allowed)+' modeled setup cap incl. prior loss');
+ if(upper!==null)detail.push('Up to '+money(upper)+' before unentered account or idea limits');
+ if(entry>0&&hardStop>0&&entry!==hardStop)detail.push(number(Math.abs(entry-hardStop))+' points from first entry to stop');
+ if(r.risk!==null)detail.push(money(r.risk)+' modeled loss incl. prior losses');
+ const next=!limits.length?'Enter current total loss headroom.':p.remaining===''?'Enter the total loss limit.':p.daily===''?'Enter the daily limit (or same amount if none is tighter).':
+ p.exposure===''?'Enter any uncounted open risk.':p.reserve===''?'Enter the safety reserve.':!entry?'Enter your first planned price.':!hardStop?'Enter the structural stop.':cap===null?'Enter the full idea cap.':null;
+ $('guideRiskEarly').innerHTML='<strong>Risk as you go</strong>'+(detail.length?'<p>'+detail.map(esc).join(' · ')+'</p>':'')+
+ (next?'<small>Next for the estimate: '+esc(next)+'</small>':'')+'<small>Planning only. This does not clear SOP, account, or venue checks.</small>';
  const hint=$('accountHint');
  if(hint)hint.textContent=[accountHints[p.account]??'Select an account type to see what to verify.',horizons[p.horizon]??''].join(' ').trim();
  if($('marketHint'))$('marketHint').textContent=marketHints[p.market]??'Choose an asset class for a research prompt.';

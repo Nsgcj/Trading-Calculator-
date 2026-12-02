@@ -1,3 +1,4 @@
+import {riskPreview} from '../risk-preview.mjs';
 import {planZones,scalpContext} from '../zones.mjs';
 import {hydrate,storageKey} from '../model.mjs';
 const $=id=>document.getElementById(id);
@@ -50,10 +51,10 @@ $('example').addEventListener('click',()=>{
  }))fill(id,v);
  drawRows([{tag:'OB (example placement)',entry:'7401'},{tag:'Base 1'},{tag:'Base 2'},{tag:'Base 3'},{tag:'FVG'}]);
  for(const id of ['dailySetup','dailyTrend','h4Setup','h4Trend','quickFrame','m30Setup','m15Setup','localEntry','localInv'])fill(id,'');
- fill('localCount',1);
+ fill('localCount',1);$('noDaily').checked=true;
  fill('quickEntry',7401);fill('quickInv',7380.5);fill('quickCount',5);fill('quickSource','higher');fill('detailPolicy',100);showQuick();
  $('notice').textContent='Illustration: 2.00 cushion, one-tick buffer, and five zones including the first. Fill the unlisted zone prices and correct their order. 7,431.25 is preloaded as the optional inside-range TP2; the opposing edge is 7,438.50 if both supplied percentages describe this same range. Confirm before relying on these assumptions.';
- $('result').hidden=true;
+ updateDetailed();
 });
 $('copyDraft').addEventListener('click',()=>{
  let p;
@@ -62,12 +63,13 @@ $('copyDraft').addEventListener('click',()=>{
  revision++;venue=null;$('vestCosts').hidden=true;$('result').hidden=true;$('quoteNote').textContent='Confirm that the imported specs and costs are still current.';
  for(const [id,v] of Object.entries({instrument:p.symbol,headroom:p.remaining,daily:p.daily,reserve:p.reserve,exposure:p.exposure,prior:p.realized,tick:p.tickSize,value:p.pointValue,min:p.min,step:p.lotStep,cost:p.costPerUnit,
   additional:p.entry2?'1':'0',invalidation:'',low:'',high:'',fixed:'',vwap:'',trim:'',extras:'',buffer:''}))fill(id,v);
- fill('detailPolicy',100);
+ fill('detailPolicy',100);$('noDaily').checked=false;
  if(['long','short'].includes(p.side))fill('side',p.side);
  if(['scalp','intraday'].includes(p.horizon))fill('style',p.horizon);
  drawRows([{entry:p.entry,tag:'First planned zone'},...(p.entry2?[{entry:p.entry2,tag:'Additional planned zone'}]:[])]);
  fill('quickEntry','');fill('quickInv','');fill('quickCount',p.entry2?2:1);fill('quickSource','');showQuick();
  $('notice').textContent='Copied the values you chose to bring in. The saved hard stop was not treated as structural invalidation. Confirm the actual levels and rules.';
+ updateDetailed();
 });
 $('vest').addEventListener('click',async()=>{
  const version=++revision;
@@ -81,7 +83,7 @@ $('vest').addEventListener('click',async()=>{
   for(const [id,v] of Object.entries({instrument:'Vest ES-PERP (USDC)',tick:r.tickSize,value:r.pointValueQuote,min:r.minQuantity,step:r.quantityStep,cost:''}))fill(id,v);
   venue={rate:r.takerFeeRate};$('vestCosts').hidden=!Number.isFinite(venue.rate);
   $('quoteNote').textContent='Loaded public Vest ES-PERP quote specs. '+(Number.isFinite(venue.rate)?'Enter extra costs to estimate fees, or enter your own total cost.':'Enter an explicit total round-trip cost.');
-  $('result').hidden=true;
+  updateDetailed();
  }catch{if(version===revision)$('quoteNote').textContent='Could not verify public Vest specs. Confirm the exact contract in Vest and enter only verified inputs.';}
 });
 const dollars=x=>x==null?'—':'$'+fmt(x,4);
@@ -97,7 +99,7 @@ function ladder(r){
  ].sort((a,b)=>b.p-a.p);
  return '<h3>Price ladder</h3><ul class="zone-ladder">'+levels.map(z=>'<li><b>'+fmt(z.p)+'</b><span>'+esc(z.label)+'</span></li>').join('')+'</ul>';
 }
-function render(r,costLabel){
+function render(r,costLabel,focus=false){
  const shell=$('result');
  shell.innerHTML='<div class="guide-kicker">04 / PLAN CHECK</div><h2 class="zone-result">'+esc(r.status)+'</h2><p>'+esc(r.text)+'</p>'+
  (r.ideaCap!==undefined?'<div class="zone-lines"><p><strong>Idea cap per account:</strong> '+dollars(r.ideaCap)+' · '+dollars(r.room)+' remaining after this idea’s prior losses</p>'+
@@ -112,10 +114,9 @@ function render(r,costLabel){
  (z.trim?'<p>If this zone fails and you actually trim at the next price ('+fmt(z.trim.at)+'), the modeled trim is '+fmt(z.trim.q)+' units. Loss '+dollars(z.trim.loss)+
  '; projected reduction in worst-case loss '+dollars(z.trim.riskReduction)+'. No risk credit before confirmation.</p>':'')+'</article>').join('')+'</div>'+
  (r.status==='MATH CHECKED'&&r.takeProfitScenario!=null?'<p><strong>Modeled result:</strong> '+dollars(r.takeProfitScenario)+' per account if those modeled fills and both partials execute, with the runner out at net break-even. Excludes prior losses and any modeled trim; not a return forecast or a target used to size up.</p>':''):'');
- shell.hidden=false;shell.focus({preventScroll:true});shell.scrollIntoView({block:'start'});
+ shell.hidden=false;if(focus){shell.focus({preventScroll:true});shell.scrollIntoView({block:'start'});}
 }
-$('zoneForm').addEventListener('submit',e=>{
- e.preventDefault();
+function updateDetailed(focus=false){
  const zones=oldRows(), input={...Object.fromEntries(params.map(id=>[id,get(id)])),zones,profile:collect(profileIDs),policyPercent:get('detailPolicy'),spec:collect(specIDs)};
  let costLabel='';
  if(input.spec.cost===''&&Number.isFinite(venue?.rate)&&get('extras')!==''&&Number(get('extras'))>=0){
@@ -127,8 +128,10 @@ $('zoneForm').addEventListener('submit',e=>{
    costLabel='Estimated round trip '+dollars(input.spec.cost)+' per unit, including Vest taker fees and your extra-cost allowance.';
   }
  }
- render(planZones(input),costLabel);
-});
+ render(planZones(input),costLabel,focus);
+ showRisk(input);
+}
+$('zoneForm').addEventListener('submit',e=>{e.preventDefault();updateDetailed(true);});
 drawRows();
 
 const quickFields=['quickEntry','quickInv','quickCount','quickSource','dailySetup','dailyTrend','h4Setup','h4Trend','quickFrame','m30Setup','m15Setup','localEntry','localInv','localCount','quickFactor'];
@@ -139,8 +142,11 @@ function readQuick(){
   higher:levels('quick'),local:levels('local'),counterPercent:get('quickFactor'),profile:collect(profileIDs)});
 }
 function showQuick(){
- $('quickMap').hidden=get('quickSource')!=='higher';
+ $('quickMap').hidden=get('quickSource')==='local';
+ $('higherMapTitle').textContent=get('quickSource')==='higher'?'Daily / 4H levels':'Entry and invalidation';
+ $('lowContext').hidden=get('quickSource')!=='local';
  $('localBranch').hidden=get('quickSource')!=='local';
+ showRisk();
  const r=readQuick(), out=$('quickOut'), send=$('sendQuick');
  $('quickTransfer').textContent='';
  if(r.reason){
@@ -163,15 +169,45 @@ function showQuick(){
  send.hidden=!pick||!pick.perZone;
 }
 for(const id of quickFields)$(id).addEventListener('input',showQuick);
+for(const id of ['headroom','reserve','count','attempts'])$(id).addEventListener('input',()=>{showQuick();updateDetailed();});
+$('zoneForm').addEventListener('input',()=>updateDetailed());
+$('additional').addEventListener('change',()=>updateDetailed());
 $('sendQuick').addEventListener('click',()=>{
  const r=readQuick(), pick=r[r.alignment];
  if(!pick?.perZone)return;
  fill('style','scalp');fill('side',r.side);fill('detailPolicy',r.alignment==='counter'?get('quickFactor'):100);
  fill('additional',r.count-1);
  drawRows([{entry:r.entry,tag:'First scalp entry'}]);
- $('result').hidden=true;
+ updateDetailed();
  $('quickTransfer').textContent='Copied the selected map’s first entry, side, entry count and risk cap. Confirm each scalp’s own stop and targets below; the setup invalidation was not copied over them.';
  $('detailedStructure').scrollIntoView({block:'start'});
  $('z0inv').focus({preventScroll:true});
 });
-showQuick();
+function showRisk(detailed){
+ const base=collect(profileIDs),prefix=get('quickSource')==='local'?'local':'quick';
+ const r=riskPreview({...base,ideas:base.attempts,accounts:base.count, noDaily:$('noDaily').checked,
+  entry:get(prefix+'Entry'),invalidation:get(prefix+'Inv'),options:get(prefix+'Count'),counter:get('quickFactor')});
+ const t=r.trend,c=r.counter;
+ const format=(title,b)=>'<article><h3>'+title+'</h3><p><strong>'+esc(dollars(b.available))+'</strong> per trade / account</p>'+
+  '<p>'+esc(dollars(b.perZone))+' per zone / account</p>'+
+  (b.accountTotal!==null?'<p>'+esc(dollars(b.accountTotal))+' across identical accounts / trade</p>':'')+'</article>';
+ $('basicRisk').innerHTML='<div class="guide-callout"><strong>Basic risk preview</strong>'+
+  (r.distance!==null?'<p>'+esc(fmt(r.distance))+' points from entry to invalidation, before any buffer.</p>':'')+
+  (t?'<div class="quick-cards">'+format('Full base budget',t)+(c?format('Countertrend comparison',c):'')+'</div>':'')+
+  (t&&r.outstanding.length?'<p><strong>Upper estimate only, not order size.</strong> Excludes: '+esc(r.outstanding.join(', '))+'.</p>':'')+
+  (r.next?'<p><strong>Next:</strong> '+esc(r.next)+'</p>':'')+'</div>';
+ if(!detailed)return;
+ const weights=detailed.zones.map(z=>z.weight&&Number(z.weight));
+ const sum=weights.length&&weights.every(w=>Number.isFinite(w)&&w>0)?weights.reduce((a,b)=>a+b,0):null;
+ const out=detailed.zones.map((z,i)=>riskPreview({...base,ideas:base.attempts,accounts:base.count,noDaily:$('noDaily').checked,
+  policy:detailed.policyPercent,first:{...detailed.spec,side:detailed.side,buffer:detailed.buffer,entry:z.entry,weightShare:sum?weights[i]/sum:null,
+    invalidation:detailed.style==='scalp'?z.inv:detailed.invalidation}}));
+ const ready=out.flatMap((d,i)=>d.qty?[{...d.qty,i}]:[]);
+ const pending=out.find(d=>!d.qty);
+ const next=pending?.qtyNext??pending?.next;
+ $('detailEarly').innerHTML='<strong>Zone sizing as you type</strong>'+
+  (ready.length?'<ul>'+ready.map(d=>'<li>Zone '+(d.i+1)+': '+esc(d.size?fmt(d.size)+' units maximum at stop '+fmt(d.stop):'exact partial exits don’t fit this allocation')+'</li>').join('')+'</ul><small>Before targets; not order-ready.</small>':'')+
+  (next?'<p><strong>Next:</strong> '+esc(next)+'</p>':'');
+
+}
+showQuick();updateDetailed();
