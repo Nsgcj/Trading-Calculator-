@@ -12,7 +12,32 @@
 <div class="guide-modes" id="modeButtons">
 <button type="button" data-mode="fundamental" aria-pressed="true"><strong>Fundamental</strong><span>Thesis · Hourly structure · Volume Profile</span></button>
 <button type="button" data-mode="cm" aria-pressed="false"><strong>Chicken Man</strong><span>Frozen v1.0 · Bring your approved play rules</span></button>
-</div><p id="modeNote" class="guide-mode-note"></p>
+</div><p id="modeNote" class="guide-mode-note"></p><a href="./zones/" class="guide-secondary" id="zoneGuideLink">Open Fundamental Zone Planner →</a>
+</section>
+<section class="guide-panel guide-assistant" aria-labelledby="assistantHeading">
+<div class="guide-kicker">02 / SETUP ASSISTANT</div><h2 id="assistantHeading">Talk through your setup.</h2>
+<p class="guide-step-note">Start in your own words. Review suggested fields before applying them, or open your next missing step. No broker connection or orders.</p>
+<div class="guide-field"><label for="setupStory">Describe your setup</label><textarea rows="3" maxlength="2400" id="setupStory" placeholder="Prop intraday, MNQ New York long. Entry 21800, stop 21795, first target 21815. Risk cap $30."></textarea><small>Basic labels work best. Don’t include credentials or account numbers. This text stays in this tab.</small></div>
+<div class="assist-buttons"><button class="guide-primary" type="button" id="readSetup">Find details to fill</button><button class="guide-secondary" type="button" id="openReview" aria-expanded="false" aria-controls="reviewSetup">Review my setup</button></div>
+<div id="setupSuggestions" aria-live="polite"></div>
+<div id="setupNext" class="guide-callout" hidden></div>
+<details id="reviewSetup" hidden><summary>Choose what to include in this review</summary>
+<p class="guide-step-note">Only checked fields are reviewed or copied. Account and contract confirmations cannot be filled by this assistant. ChatGPT only sees what you paste into it.</p>
+<div class="assist-buttons"><button class="guide-secondary" type="button" id="selectReviewFields">Select visible filled fields</button><button class="guide-secondary" type="button" id="clearReviewFields">Clear selection</button></div>
+<div id="setupShares" class="assist-shares"></div>
+<fieldset class="assist-calendar"><legend>Optional official U.S. labor calendar check</legend>
+<label class="guide-check"><input id="checkCalendar" type="checkbox"><span>Check the BLS release calendar. This does not check Fed, earnings, or other releases.</span></label>
+<div class="guide-fields" id="calendarInputs" hidden>
+<div class="guide-field"><label for="tradeStart">Planned start (Eastern)</label><input type="datetime-local" id="tradeStart"></div>
+<div class="guide-field"><label for="tradeEnd">Planned end (Eastern)</label><input type="datetime-local" id="tradeEnd"></div>
+<div class="guide-field"><label for="newsBefore">Restricted minutes before release</label><input type="number" min="0" max="180" id="newsBefore"></div>
+<div class="guide-field"><label for="newsAfter">Restricted minutes after release</label><input type="number" min="0" max="180" id="newsAfter"></div>
+<div class="guide-field guide-wide"><label for="blsUpload">If the live feed is unavailable, use the official .ics file</label><input type="file" id="blsUpload" accept=".ics,text/calendar"><small><a href="https://www.bls.gov/schedule/news_release/bls.ics" target="_blank" rel="noopener noreferrer">Download the BLS calendar file</a> and choose it here. It stays in this tab.</small></div>
+</div></fieldset>
+<div class="assist-buttons"><button class="guide-primary" type="button" id="runReview">Run selected checks</button><button class="guide-secondary" type="button" id="copyReview">Copy for ChatGPT</button></div>
+<div class="guide-field" id="reviewCopyFallback" hidden><label for="reviewPrompt">Copy this prompt</label><textarea rows="6" readonly id="reviewPrompt"></textarea></div>
+<div id="reviewOut" aria-live="polite"></div>
+</details>
 </section>
 <div class="guide-layout">
 <nav aria-label="Guide steps" id="stepNav" class="guide-steps"></nav>

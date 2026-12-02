@@ -143,3 +143,34 @@ separate v1.0 reference mode and requires the trader to verify the original
 approved play and session rules. Drafts are stored separately in the current
 browser. No account is connected and no order can be submitted. The guide's
 linear USD risk check is not a margin, liquidation or broker sizing check.
+
+The guide also has a **Setup Assistant**. Its browser-only intake recognizes
+common labeled details and offers individual, unchecked suggestions. Applying
+a suggestion cannot confirm account rules, contract specifications, or CM
+gates. **Review my setup** runs the same Risk Desk checks on explicitly chosen
+fields and can format that review for manual use in ChatGPT. The optional
+calendar check pulls the official BLS release schedule without transmitting
+trade inputs. The browser compares BLS releases to user-entered Eastern
+windows and buffers. No BLS overlap is not calendar clearance: Fed, earnings,
+and non-BLS events are not covered. No model API is enabled.
+
+If the BLS feed cannot be fetched, the guide identifies any recent bundled
+snapshot as such and stops using it after 24 hours; a fresh official .ics file
+can be compared locally without uploading it to a server.
+
+**Fundamental Zone Planner** (`/guide/zones/`) sizes a single idea across
+multiple entries. Intraday entries share one explicitly buffered invalidation
+stop and use midpoint or VWAP, opposing range edge (or a recorded alternative),
+and an exact 75% / 12.5% / 12.5% split. Scalp rows require their own local
+invalidation and target references. The planner sizes down to legal increments,
+requires a cushion and can show optional trims without crediting unconfirmed
+fills. Public Vest ES-PERP specs are separate from CME MES; do not use futures
+chart prices on the perp without confirming the price basis.
+
+The top of the Fundamental Zone Planner has **Quick Allocation**: first entry,
+setup invalidation and count of distinct entries (including the first). It
+compares equal risk dollars at the base idea cap and a user-selected smaller
+countertrend cap. Current account inputs are still required for dollar sizing.
+Select which 30m, 15m or 5m structure governs; 1m is execution, not a trend
+classification. Copying the classification to the detailed scalp calculator
+respects the selected cap and does not invent local stops or targets.
