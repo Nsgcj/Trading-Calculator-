@@ -1,4 +1,5 @@
-import {allocateConfluence,assessConfluence,lowerFrames,timeframes} from './confluence.mjs';
+import {readSetupJournal,writeSetupJournal} from './setup-journal.mjs';
+import {allocateConfluence,assessConfluence,lowerFrames,timeframes,timeframeRole} from './confluence.mjs';
 import { importedIdeaLimit, readZoneHandoff } from '../../compound-zone.mjs';
 import {savedProfiles,matchInstrument,planAccount} from './one-setup.mjs';
 import {getHeadroom,usd,fmt} from '../../engine.mjs';
@@ -46,7 +47,7 @@ function drawContext(){
  const holder=$('contextRows');
  holder.innerHTML=frames.length?frames.map(([id,label])=>{
   const item=contexts[id]??{};
-  return '<details class="context-row" data-context="'+esc(id)+'"'+(item.open?' open':'')+'><summary>'+esc(label)+'</summary>'+
+  return '<details class="context-row" data-context="'+esc(id)+'"'+(item.open?' open':'')+'><summary>'+esc(label+' · '+timeframeRole(id))+'</summary>'+
    '<div class="guide-fields"><label class="guide-field"><span>Structure direction</span><select id="context-side-'+esc(id)+'">'+
    [['','Not mapped'],['long','Bullish'],['short','Bearish']].map(([v,t])=>'<option value="'+v+'"'+(item.direction===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    '<label class="guide-field"><span>Structure stage</span><select id="context-status-'+esc(id)+'"><option value="forming">Forming</option><option value="confirmed"'+(item.status==='confirmed'?' selected':'')+'>Confirmed on my chart</option></select></label>'+
@@ -63,7 +64,7 @@ function readContext(){
    open:direction.closest('details').open};
  }
 }
-$('mainTimeframe').append(...timeframes.map(([id,label])=>option(id,label)));
+$('mainTimeframe').append(...timeframes.map(([id,label])=>option(id,label+' · '+timeframeRole(id))));
 $('mainTimeframe').addEventListener('change',()=>{
  readContext();drawContext();if(value('mainTimeframe'))$('lowerContext').open=true;render();
 });
@@ -146,6 +147,71 @@ function readZones(){zones=zones.map((z,i)=>({
 }));}
 $('addZone').onclick=()=>{if(zones.length>=12)return;readZones();zones.push({});drawZones();render();$('entry'+(zones.length-1)).focus();};
 $('levels').addEventListener('click',e=>{if(e.target.dataset.remove===undefined)return;readZones();zones.splice(Number(e.target.dataset.remove),1);drawZones();render();});
+const journalOutcomes={open:'Open','played-out':'Played out',invalidated:'Invalidated'};
+let journal=readSetupJournal(storage);
+function fillJournalPicker(id=''){
+ const picker=$('journalPicker');
+ picker.replaceChildren(option('','Choose a saved setup'),...journal.map(r=>option(r.id,
+  r.name+' · '+journalOutcomes[r.outcome]+' · '+new Date(r.createdAt).toLocaleDateString())));
+ picker.value=id;
+ showJournalRecord();
+}
+function showJournalRecord(){
+ const record=journal.find(r=>r.id===value('journalPicker'));
+ $('loadJournalSetup').disabled=!record;
+ $('journalOutcomeFields').hidden=!record;
+ $('journalOutcome').value=record?.outcome??'open';
+ $('journalNotes').value=record?.notes??'';
+ return record;
+}
+$('journalPicker').addEventListener('change',()=>{showJournalRecord();$('journalStatus').textContent='';});
+function retainJournal(next){
+ if(!writeSetupJournal(storage,next)){
+  $('journalStatus').textContent='Could not save in this browser. Keep your current chart map open.';return false;
+ }
+ journal=next;return true;
+}
+$('saveJournalSetup').onclick=()=>{
+ $('setupJournal').open=true;
+ readZones();readContext();
+ const chart=value('chart'),mainTimeframe=value('mainTimeframe'),anchor=value('anchor'),invalidation=value('invalidation');
+ if(!chart||!(num(anchor)>0&&num(invalidation)>0&&num(anchor)!==num(invalidation))){
+  $('journalStatus').textContent='Choose a chart and enter different BOS and invalidation prices to save.';return;
+ }
+ const stamp=new Date();
+ const name=value('journalName').trim()||[profile.instruments.find(row=>row.id===chart)?.symbol,mainTimeframe, num(anchor)>num(invalidation)?'long':'short'].filter(Boolean).join(' ');
+ const id=crypto.randomUUID();
+ const references=Object.fromEntries(['high0','low0','high1','low1','high2','low2'].map(field=>[field,value(field)]));
+ const record={id,name,createdAt:stamp.toISOString(),outcome:'open',notes:'',
+  plan:{chart,mainTimeframe,anchor,invalidation,buffer:value('buffer'),wick:value('wick'),
+   zones:zones.map(row=>({...row})),contexts:Object.fromEntries(Object.entries(contexts).map(([k,row])=>[k,{...row}])), references}};
+ if(!retainJournal([record,...journal]))return;
+ fillJournalPicker(id);
+ $('journalStatus').textContent='Chart map saved. You can come back to log what happened.';
+};
+$('loadJournalSetup').onclick=()=>{
+ const record=journal.find(r=>r.id===value('journalPicker'));
+ if(!record)return;
+ const plan=record.plan;
+ for(const key of ['chart','mainTimeframe','anchor','invalidation','buffer','wick'])$(key).value=plan[key]|| (key==='buffer'?'2':'');
+ for(const key of ['high0','low0','high1','low1','high2','low2'])$(key).value=plan.references?.[key]??'';
+ for(const key of Object.keys(contexts))delete contexts[key];
+ for(const [key,row] of Object.entries(plan.contexts??{}))contexts[key]={...row,status:'forming'};
+ zones=plan.zones?.length?plan.zones.map(row=>({...row})):[{}];
+ drawZones();drawContext();$('lowerContext').open=!!plan.mainTimeframe;$('samePrices').checked=false;
+ $('journalName').value=record.name;
+ $('journalStatus').textContent='Chart map loaded. Reconfirm any chart evidence and check current account limits before sizing.';
+ render();
+};
+$('saveJournalOutcome').onclick=()=>{
+ const record=journal.find(r=>r.id===value('journalPicker'));
+ if(!record)return;
+ const next=journal.map(row=>row.id===record.id?{...row,outcome:value('journalOutcome'),notes:value('journalNotes').trim()}:row);
+ if(!retainJournal(next))return;
+ fillJournalPicker(record.id);
+ $('journalStatus').textContent='Outcome saved: '+journalOutcomes[value('journalOutcome')]+'.';
+};
+fillJournalPicker();
 function refreshSpec(i){
  if(!supportsContractLookup(i)||current.has(i.id)||pending.has(i.id))return;
  if(i.verified&&(!i.lookupAt||Date.now()-i.lookupAt<86400000))return;
@@ -273,7 +339,7 @@ function render(){
   const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;});
 }
 $('sizes').addEventListener('change',e=>{if(!e.target.dataset.acc)return;mapped[e.target.dataset.acc]=e.target.value;$('samePrices').checked=false;persist();render();});
-function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
+function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor,#setupJournal')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
 document.addEventListener('input',onEdit);
 document.addEventListener('change',onEdit);
 window.addEventListener('pageshow',render);
