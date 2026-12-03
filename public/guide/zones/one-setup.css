@@ -29,3 +29,13 @@
 .simple .level-preview>div{padding:6px 0;border-bottom:1px solid var(--g-line);overflow-wrap:anywhere}
 .simple #accountEditor{margin:8px 0;padding:10px;border:1px solid var(--g-line);border-radius:8px}
 .simple #setupMap{color:var(--g-accent);font-weight:700}
+
+#compoundSource, #plannerRiskOverrides { margin-top: 12px; }
+#compoundAmounts { display: grid; gap: 8px; margin-block: 8px; }
+.compound-risk-card input[readonly] { font-weight: 700; opacity: 1; }
+#plannerRiskOverrides .guide-fields { margin-top: 8px; }
+
+#lowerContext { margin-block: 12px; }
+.context-row { margin-block: 6px; }
+.context-row .guide-fields { margin-block: 8px; }
+#confluenceBudgets { padding: 0 10px; border-inline-start: 2px solid var(--teal); }

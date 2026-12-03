@@ -18,25 +18,40 @@
 <p id="accountHelp" role="status"></p>
 <div class="simple-buttons"><button type="button" id="saveAccount" class="guide-primary">Save planner account</button><button type="button" id="cancelAccount" class="guide-secondary">Cancel</button></div>
 </div>
-<div class="guide-fields">
 <div id="compoundSource" hidden>
 <p id="compoundStatus" class="notes"></p>
-<ul id="compoundAmounts" class="notes"></ul>
+<div id="compoundAmounts"></div>
 <a href="../../planner/compound/">Back to compound sheet</a>
 <button type="button" id="clearCompound" class="guide-secondary">Use manual limits instead</button>
 </div>
-<div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>Optional lower limit. A compound sheet already supplies each account’s drawdown.</small></div>
-<div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank: use the imported limits, or leave room for three losing ideas in manual mode.</small></div>
+<details id="plannerRiskOverrides" open>
+<summary id="riskOverrideTitle">Lower these limits (optional)</summary>
+<div class="guide-fields">
+<div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>This cannot raise an account’s available drawdown.</small></div>
+<div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank uses the imported cap, or leaves room for three losing ideas in manual mode.</small></div>
 </div>
+</details>
 </section>
 <section class="guide-panel" aria-labelledby="setupTitle">
 <h2 id="setupTitle">2. Map the setup</h2>
 <div class="guide-fields">
 <div class="guide-field"><label for="chart">Chart instrument</label><select id="chart"></select></div>
+<div class="guide-field"><label for="mainTimeframe">Main setup timeframe</label><select id="mainTimeframe"><option value="">Choose timeframe (optional for sizing)</option></select><small>Identify the chart that sets the main idea.</small></div>
 <div class="guide-field"><label for="anchor">BOS return-to-origin level</label><input id="anchor" type="number" step="any" inputmode="decimal" placeholder="e.g. 7322.25"><small>This anchors the range. It is not an order.</small></div>
 <div class="guide-field"><label for="invalidation">Setup invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal" placeholder="e.g. 7674.50"></div>
 </div>
 <p id="setupMap" role="status"></p>
+<details id="lowerContext">
+<summary>Add lower-timeframe context</summary>
+<p class="notes">Record the structure you see. A lower-timeframe retracement does not change the main setup’s direction.</p>
+<div id="contextRows"></div>
+<details>
+<summary>How the planner weighs context</summary>
+<p class="notes">A confirmed 4H observation counts 4, 1H counts 3, 30m counts 2, and 15m/5m count 1 each. Forming structure counts half. A mapped opposing alternative is a separate plan, not a simultaneous trade. These are planning rules, not statistical confidence.</p>
+</details>
+</details>
+<p id="confluenceStatus" class="notes" role="status" hidden></p>
+<div id="confluenceBudgets" hidden></div>
 <div id="levels"></div>
 <div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add level</button></div>
 <details><summary>Optional chart references: previous highs and lows</summary><div id="referenceFields" class="guide-fields"></div><small>For chart context only. Enter your actual entry prices below the setup; the planner won’t guess your Fib orientation.</small></details>

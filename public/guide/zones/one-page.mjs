@@ -1,3 +1,4 @@
+import {allocateConfluence,assessConfluence,lowerFrames,timeframes} from './confluence.mjs';
 import { importedIdeaLimit, readZoneHandoff } from '../../compound-zone.mjs';
 import {savedProfiles,matchInstrument,planAccount} from './one-setup.mjs';
 import {getHeadroom,usd,fmt} from '../../engine.mjs';
@@ -16,6 +17,8 @@ const handoff=readZoneHandoff(session,sheetToken);
 const imported=new Map(handoff?.accounts.map(a=>[a.id,a])??[]);
 if(handoff) selected=new Set(imported.keys());
 $('compoundSource').hidden=!sheetToken;
+$('plannerRiskOverrides').open=!handoff;
+$('riskOverrideTitle').textContent=handoff?'Lower these limits (optional)':'Set manual limits';
 $('compoundStatus').textContent=handoff
  ? 'Using '+handoff.sheet+' · drawdown snapshot from the Compound Calculator. Check balances before sizing.'
  : 'This sheet could not be loaded in this tab. Return to the Compound Calculator and choose Use in Zone Planner again.';
@@ -34,6 +37,37 @@ $('referenceFields').innerHTML=['Monthly','Weekly','Daily'].map((x,i)=>priceInpu
 $('chart').append(option('','Choose instrument'));
 for(const s of profile.instruments)$('chart').append(option(s.id,s.symbol+' · '+s.platform));
 $('chart').value=saved.chart??profile.instrumentId??'';
+const contexts={};
+let contextFrame='';
+function drawContext(){
+ const frame=value('mainTimeframe');
+ contextFrame=frame;
+ const frames=lowerFrames(frame);
+ const holder=$('contextRows');
+ holder.innerHTML=frames.length?frames.map(([id,label])=>{
+  const item=contexts[id]??{};
+  return '<details class="context-row" data-context="'+esc(id)+'"'+(item.open?' open':'')+'><summary>'+esc(label)+'</summary>'+
+   '<div class="guide-fields"><label class="guide-field"><span>Structure direction</span><select id="context-side-'+esc(id)+'">'+
+   [['','Not mapped'],['long','Bullish'],['short','Bearish']].map(([v,t])=>'<option value="'+v+'"'+(item.direction===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+   '<label class="guide-field"><span>Structure stage</span><select id="context-status-'+esc(id)+'"><option value="forming">Forming</option><option value="confirmed"'+(item.status==='confirmed'?' selected':'')+'>Confirmed on my chart</option></select></label>'+
+   priceInput('context-anchor-'+id,'Local BOS return-to-origin (optional)',item.anchor)+
+   priceInput('context-inv-'+id,'Local invalidation (optional)',item.invalidation)+'</div></details>';
+ }).join(''):'<p class="notes">'+esc(frame?'No lower timeframes for this selection.':'Choose the main setup timeframe first.')+'</p>';
+}
+function readContext(){
+ for(const [id] of lowerFrames(contextFrame)){
+  const direction=$('context-side-'+id);
+  if(!direction)continue;
+  contexts[id]={direction:direction.value,status:value('context-status-'+id),
+   anchor:value('context-anchor-'+id),invalidation:value('context-inv-'+id),
+   open:direction.closest('details').open};
+ }
+}
+$('mainTimeframe').append(...timeframes.map(([id,label])=>option(id,label)));
+$('mainTimeframe').addEventListener('change',()=>{
+ readContext();drawContext();if(value('mainTimeframe'))$('lowerContext').open=true;render();
+});
+drawContext();
 function allAccounts(){
  const native=profile.accounts.map(a=>{
   const override=quick.find(q=>q.id===a.id);
@@ -144,6 +178,24 @@ function render(){
  const direction=anchor>inv?'LONG':'SHORT';
  $('setupMap').textContent=mappedRange?direction+' geometry · '+fmt(Math.abs(anchor-inv),10)+' points, BOS to invalidation. Only entered Level prices get sized.'
   :!(anchor>0)?'Next: enter the BOS return-to-origin level.':'Next: enter a different setup invalidation.';
+ readContext();
+ const context=assessConfluence({main:value('mainTimeframe'),anchor,invalidation:inv,
+  observations:Object.fromEntries(Object.entries(contexts).map(([id,row])=>[id,{...row,anchor:num(row.anchor),invalidation:num(row.invalidation),hasLevels:!!(row.anchor||row.invalidation)}]))});
+ const hasContext=context.status!=='UNSCORED';
+ const contextBanner=$('confluenceStatus');
+ contextBanner.hidden=!hasContext;
+ if(hasContext){
+  const msg={
+   WAIT:'Wait for confirmation in the main direction before sizing it.',
+   'CHECK LEVELS':'Check that local BOS and invalidation match the direction you marked.',
+   MIXED:'Mixed structure: the planner is holding part of the main cap back.',
+   ALIGNED:'Your confirmed lower structure aligns with the main idea. The account cap stays unchanged.',
+  };
+  const invalid=context.rows.filter(row=>!row.valid).map(row=>row.label);
+  contextBanner.textContent=context.status+' · '+direction+' stays the main idea. Aligned '+fmt(context.alignedScore,3)+' · opposing '+fmt(context.opposingScore,3)+' points. '+msg[context.status]
+   +(invalid.length?' Check levels for '+invalid.join(', ')+'.':'');
+ }
+ const allocationCards=[];
  const acc=allAccounts().filter(a=>selected.has(a.id));
  $('accountSummary').textContent=acc.length?acc.length+' selected: '+acc.map(a=>a.name).join(', '):'Select saved accounts';
  const chart=profile.instruments.find(q=>q.id===value('chart'));
@@ -163,15 +215,21 @@ function render(){
   const maxDraw=drawValues.length?Math.min(...drawValues):'';
   const fromSheet=rowPlan?importedIdeaLimit(rowPlan,remaining,maxDraw,num(value('tradeRisk'))):null;
   const badOverride=[num(value('drawdownLimit')),num(value('tradeRisk'))].some(v=>Number.isFinite(v)&&v<0);
-  const q=planAccount({account:a,instrument:available,anchor:value('anchor'),invalidation:value('invalidation'),zones,
+  const planInputs={account:a,instrument:available,anchor:value('anchor'),invalidation:value('invalidation'),zones,
    drawdownLimit:badOverride?maxDraw:(fromSheet?.drawdown??maxDraw),
-   tradeRisk:(!handoff&&!sheetToken)||badOverride?value('tradeRisk'):(fromSheet?.risk??0),buffer:value('buffer'),wick:value('wick')});
+   tradeRisk:(!handoff&&!sheetToken)||badOverride?value('tradeRisk'):(fromSheet?.risk??0),buffer:value('buffer'),wick:value('wick')};
+  // Read the existing cap without requesting full sizing, then apply the context cap once.
+  const base=hasContext?planAccount({...planInputs,instrument:null}):null;
+  const allocated=base?allocateConfluence(base.cap,context):null;
+  const q=planAccount(allocated?{...planInputs,tradeRisk:allocated.main}:planInputs);
   if(rowPlan)displayedCaps.set(a.id,q);
+  if(allocated)allocationCards.push('<p><b>'+esc(a.name)+'</b> · '+direction+' main '+usd(allocated.main)
+   +' · '+(direction==='LONG'?'SHORT':'LONG')+' alternative '+usd(allocated.alternative)+' (plan only) · held back '+usd(allocated.held)+'</p>');
   const tentative=i&&i.symbol!==chart?.symbol&&!$('samePrices').checked;
   const flag=tentative?' · illustrative chart prices':'';
   const options=choices?.length>1?'<div class="guide-field"><label for="match-'+esc(a.id)+'">Execution contract</label><select data-acc="'+esc(a.id)+'" id="match-'+esc(a.id)+'"><option value="">Choose contract</option>'+
    choices.map(s=>'<option value="'+esc(s.id)+'"'+(i?.id===s.id?' selected':'')+'>'+esc(s.symbol)+'</option>').join('')+'</select></div>':'';
-  let next=q.next;
+  let next=hasContext&&allocated?.main===0&&base.cap>0?'WAIT: confirm structure in the main direction before sizing.':q.next;
   if(a.missingSaved)next='This saved profile is no longer available. Reopen the Compound Calculator and choose a current account.';
   else if(sheetToken&&!rowPlan)next='Not included in this sheet. Use manual limits to size this account.';
   else if(rowPlan&&!a.platform)next='Select Set venue beside this account to match a contract.';
@@ -190,24 +248,32 @@ function render(){
   const limited=Number.isFinite(q.available)&&q.available<q.drawdown?' · using '+usd(q.available):'';
   return '<article class="size-card"><h3>'+esc(a.name)+'</h3><p>'+esc(draw+limited)+(q.cap!==null?' · <strong>'+esc(usd(q.cap))+'</strong> idea cap · '+esc(usd(q.perZone))+' reserved per level':'')+'</p>'+
    (rowPlan?'<small class="notes">'+esc('Compound sheet: '+usd(rowPlan.risk)+' max loss on '+usd(rowPlan.room)+' drawdown'+
-    (q.cap!==null&&q.cap<rowPlan.risk?' · reduced by current drawdown or tighter limit':'')+'.')+'</small>':'')+
+    ((base??q).cap!==null&&(base??q).cap<rowPlan.risk?' · reduced by current drawdown or tighter limit':'')+'.')+'</small>':'')+
    options+(i?'<small class="notes">'+esc(i.symbol+flag)+(available?.lookupAt?' · Specs fetched '+new Date(available.lookupAt).toLocaleTimeString():'')+'</small>':'')+
    (q.stop?'<p><b>Intraday SL:</b> '+fmt(q.stop,10)+' · '+q.side.toUpperCase()+'</p>'+
     (q.rows.some(z=>z.intraday?.planOnly||z.scalp?.planOnly)?'<small>Contest account is plan-only.</small>':'')+
     (available.verified&&a.verified?'':'<small>Verify saved account and contract settings before use.</small>'):'<p>'+esc(next)+'</p>')+'</article>';
  }).join('')||'Choose at least one saved account to see quantities.';
  if($('sizes').innerHTML!==html)$('sizes').innerHTML=html;
+ const allocations=$('confluenceBudgets');
+ allocations.hidden=!allocationCards.length;
+ const allocationMarkup=allocationCards.join('')+(allocationCards.length?'<p class="notes">These allocations share one account cap. An alternative requires its own entry and stop; it is not added to the main trade or sized here.</p>':'');
+ if(allocations.innerHTML!==allocationMarkup)allocations.innerHTML=allocationMarkup;
  const amounts=handoff?.accounts.map(row=>{
   const current=displayedCaps.get(row.id);
-  return '<li>'+esc(row.name+': '+(!selected.has(row.id)?'not selected':current?.cap==null?'confirm saved drawdown':
-   usd(current.cap)+' max loss · '+usd(current.available)+' usable drawdown'))+'</li>';
+  const status=!selected.has(row.id)?'Not selected.':current?.cap==null?'Confirm saved drawdown before sizing.':'';
+  const readOnly=(label,value)=>'<label class="guide-field"><span>'+label+'</span><input type="text" value="'+esc(usd(value))+'" readonly></label>';
+  return '<article class="size-card compound-risk-card"><h3>'+esc(row.name)+'</h3>'+ (status?'<p>'+esc(status)+'</p>':
+   '<div class="guide-fields">'+readOnly('Drawdown used',current.available)+readOnly('Max loss for this trade',current.cap)+'</div>'+
+   (current.cap<row.risk||current.available<row.room?'<small class="notes">'+esc('Sheet imported '+usd(row.room)+' drawdown and '+usd(row.risk)+' max loss. A tighter account or setup limit applies.')+'</small>':''))
+   +'</article>';
  }).join('')??'';
  if($('compoundAmounts').innerHTML!==amounts)$('compoundAmounts').innerHTML=amounts;
  zones.forEach((z,i)=>{const text=inline[i].length?inline[i].join(''):(z.entry?'<small>Choose an account for size.</small>':'<small>Enter a price to see sizing here.</small>');
   const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;});
 }
 $('sizes').addEventListener('change',e=>{if(!e.target.dataset.acc)return;mapped[e.target.dataset.acc]=e.target.value;$('samePrices').checked=false;persist();render();});
-function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor')||e.target.id==='chart')return;render();}
+function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
 document.addEventListener('input',onEdit);
 document.addEventListener('change',onEdit);
 window.addEventListener('pageshow',render);
