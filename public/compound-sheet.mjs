@@ -1,0 +1,40 @@
+// Account snapshots and fixed-dollar stress checks. This never selects a trade size.
+const valid = value => typeof value === 'number' && Number.isFinite(value);
+const positive = value => valid(value) && value > 0;
+const downToCent = value => Math.floor((value + Number.EPSILON * Math.max(1, value)) * 100) / 100;
+
+export function computeSheet({ equity, room, goal, earned = 0, basis, amount, losses, keep, minimum } = {}) {
+  const hasRoom = valid(room) && room >= 0;
+  const denominator = basis === 'equity' ? equity : room;
+  const hasRisk = valid(amount) && amount >= 0 && (basis === 'dollars' || amount <= 100);
+  const guard = Number.isSafeInteger(losses) && losses > 0 && valid(keep) && keep >= 0 && keep <= 100;
+  const validGoal = positive(goal) && valid(earned) && valid(goal - earned);
+  const remaining = validGoal ? Math.max(0, goal - earned) : null;
+  const budget = (roomAtStep, equityAtStep) => {
+    const base = basis === 'equity' ? equityAtStep : roomAtStep;
+    const requested = hasRisk && (basis === 'dollars' || valid(base) && base >= 0)
+      ? basis === 'dollars' ? amount : base * (amount / 100) : null;
+    const ceiling = guard && valid(roomAtStep) && roomAtStep >= 0 ? roomAtStep * (1 - keep / 100) / losses : null;
+    if (requested === null || ceiling === null) return { requested, ceiling, risk: null };
+    // If no reserve is requested, stay at least a cent above the floor even after the full streak.
+    const floorCap = Math.max(0, (roomAtStep - 0.01) / losses);
+    const risk = downToCent(Math.min(ceiling, requested, floorCap));
+    return { requested, ceiling, risk };
+  };
+  const starting = budget(hasRoom ? room : null, positive(equity) ? equity : null);
+  const afterStreak = starting.risk === null ? null : Math.max(0, room - starting.risk * losses);
+  const blocked = positive(minimum) && starting.risk !== null && minimum - starting.risk > 1e-9;
+  const steps = remaining > 0 && hasRoom ? [0.25, 0.5, 0.75, 1].flatMap(fraction => {
+    const added = remaining * fraction;
+    const nextRoom = room + added;
+    const nextEquity = positive(equity) ? equity + added : null;
+    if (!valid(nextRoom) || (nextEquity !== null && !valid(nextEquity))) return [];
+    return [{ fraction, added, room: nextRoom, equity: nextEquity, ...budget(nextRoom, nextEquity) }];
+  }) : [];
+  return {
+    ...starting, remaining, afterStreak, blocked, steps,
+    roomPctEquity: hasRoom && positive(equity) ? room / equity : null,
+    riskPctEquity: starting.risk !== null && positive(equity) ? starting.risk / equity : null,
+    riskPctRoom: starting.risk !== null && room > 0 ? starting.risk / room : null,
+  };
+}

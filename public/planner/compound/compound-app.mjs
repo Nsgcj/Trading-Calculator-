@@ -1,3 +1,4 @@
+import { computeSheet } from '../../compound-sheet.mjs';
 import { projectCompound } from '../../compound.mjs';
 import { readCompoundProfiles } from '../../compound-accounts.mjs';
 
@@ -9,11 +10,16 @@ const rows = field('compoundIndividualRows');
 const savedVest = field('vestProfiles');
 const mode = field('compoundMode');
 const source = field('vestSource');
-const storageKey = 'chicken-man-compound-v1';
+const legacyKey = 'chicken-man-compound-v1';
+const storageKey = 'chicken-man-compound-sheets-v2';
+const sheetPicker = field('sheetPicker');
+const sheetName = field('sheetName');
+
 const profiles = readCompoundProfiles();
+const selectableProfiles = [...profiles.vest, ...profiles.individual];
 const settingsFields = [
   'compoundMode', 'vestSource', 'vestCount', 'vestRoom', 'vestGoal', 'vestEarned', 'vestMinimum', 'compoundRisk',
-  'compoundStreak', 'compoundKeep', 'compoundWins', 'compoundLosses', 'compoundWinR', 'compoundPace',
+  'sheetLosses', 'sheetKeep', 'compoundStreak', 'compoundKeep', 'compoundWins', 'compoundLosses', 'compoundWinR', 'compoundPace',
 ];
 const cash = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -21,9 +27,26 @@ const detail = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const usd = value => Number.isFinite(value) ? cash.format(value || 0) : '—';
 const percentage = value => Number.isFinite(value) ? `${detail.format(value * 100)}%` : '—';
 let nextRowId = 1;
-let submitted = false;
-let draft;
-try { draft = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+let library;
+let legacy = null;
+try {
+  library = JSON.parse(localStorage.getItem(storageKey));
+  legacy = JSON.parse(localStorage.getItem(legacyKey));
+} catch {}
+if (!Array.isArray(library?.sheets) || !library.sheets.length) {
+  const initial = { id: 'first', name: 'My compound sheet' };
+  if (legacy?.values) {
+    initial.values = { ...legacy.values, sheetLosses: legacy.values.compoundStreak, sheetKeep: legacy.values.compoundKeep };
+    initial.accounts = Array.isArray(legacy.accounts) ? legacy.accounts.map(account => ({
+      ...account, basis: 'room', risk: legacy.values.compoundRisk,
+    })) : [];
+    initial.selectedVest = legacy.selectedVest;
+    initial.vestRooms = legacy.vestRooms;
+  }
+  library = { active: initial.id, sheets: [initial] };
+}
+const activeSheet = () => library.sheets.find(sheet => sheet.id === library.active) ?? library.sheets[0];
+const defaults = Object.fromEntries(settingsFields.map(id => [id, field(id).value]));
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -203,36 +226,59 @@ function vestPlan(parameters) {
   return { sections, ready: !run.errors.length && !run.missingSample && ['projected', 'reached'].includes(run.report.scenarios.base.status) };
 }
 
-function individualPlans(parameters) {
-  const seen = new Set();
-  const reports = rowList().map((row, index) => {
+function individualPlans() {
+  const sections = [];
+  let ready = false;
+  const usedProfiles = new Set();
+  for (const [index, row] of rowList().entries()) {
+    const get = key => number(rowField(row, key));
+    const basis = rowField(row, 'basis').value;
     const profile = rowField(row, 'profile').value;
-    const name = rowField(row, 'name').value.trim() || `Account ${index + 1}`;
-    const id = profile || row.dataset.compoundAccount;
-    const account = { id, name, room: number(rowField(row, 'room')), minimumRisk: number(rowField(row, 'minimum')) };
-    const run = seen.has(id) ? { errors: ['Choose a different account for this separate goal.'] }
-      : evaluate([account], number(rowField(row, 'target')), number(rowField(row, 'earned')) ?? 0, parameters);
-    seen.add(id);
-    return { name, run };
-  });
-  const valid = reports.every(({ run }) => !run.errors.length && !run.missingSample);
-  const ready = valid && reports.every(({ run }) => ['projected', 'reached'].includes(run.report.scenarios.base.status));
-  const sections = reports.map(({ name, run }) => reportCard(name, run, parameters));
-  if (reports.length > 1 && reports.every(({ run }) => !run.errors.length)) {
-    const summary = element('section', '', 'compound-result-section');
-    const goals = reports.reduce((total, { run }) => total + run.goal, 0);
-    const combined = [['Sum of separate profit goals', usd(goals)]];
-    if (ready) {
-      const slowest = reports.reduce((longest, { run }) => run.report.scenarios.base.weeks > longest.weeks ? run.report.scenarios.base : longest, { weeks: 0, status: 'reached' });
-      combined.push(['Parallel time at the entered pace', horizon(slowest)]);
-      const cautious = reports.map(({ run }) => run.report.scenarios.cautious);
-      if (cautious.every(scenario => scenario.weeks !== null)) {
-        const cautiousSlowest = cautious.reduce((longest, scenario) => scenario.weeks > longest.weeks ? scenario : longest);
-        combined.push(['Cautious parallel estimate', horizon(cautiousSlowest)]);
-      }
+    const equity = get('equity'), room = get('room'), goal = get('target'), amount = get('risk');
+    const earned = get('earned') ?? 0;
+    const minimum = get('minimum');
+    const losses = read('sheetLosses'), keep = read('sheetKeep');
+    const report = computeSheet({ equity, room, goal, earned, basis, amount, minimum, losses, keep });
+    const inline = row.querySelector('[data-inline-risk]');
+    row.querySelector('[data-risk-label]').textContent = basis === 'dollars' ? 'Risk per trade (USD)' : 'Risk per trade (%)';
+    const title = rowField(row, 'name').value.trim() || `Account ${index + 1}`;
+    let note = '';
+    const duplicate = profile && usedProfiles.has(profile);
+    if (duplicate) note = 'This saved account is already on this sheet.';
+    else if (report.risk === null) {
+      if (!(Number.isFinite(room) && room >= 0)) note = 'Enter remaining drawdown to calculate the risk cap.';
+      else if (basis === 'equity' && !(equity > 0)) note = 'Enter account equity to turn your percentage into dollars.';
+      else if (report.requested === null) note = basis === 'dollars' ? 'Enter a dollar amount of $0 or more.' : 'Enter a risk percentage from 0 to 100.';
+      else note = 'Check loss-streak settings: use a whole number above zero and a reserve from 0% to 100%.';
+    } else {
+      note = `Modeled risk: ${usd(report.risk)} per trade`;
+      if (report.riskPctEquity !== null) note += ` · ${percentage(report.riskPctEquity)} of equity`;
+      if (report.riskPctRoom !== null) note += ` · ${percentage(report.riskPctRoom)} of drawdown`;
+      if (report.requested - report.risk >= 0.009) note += `. You entered ${usd(report.requested)}; the loss-streak cap lowers it.`;
+      if (report.risk === 0) note += ' No risk available.';
+      else if (report.blocked) note += ` Smallest order needs ${usd(minimum)} and does not fit.`;
+      ready = true;
     }
-    summary.append(element('h3', 'Separate goal summary'), metrics(combined), element('p', 'Each account uses its own drawdown and advances toward its own goal. If the plans run in parallel, the slower plan determines when both are modeled to finish.', 'hedge-help'));
-    sections.unshift(summary);
+    if (profile) usedProfiles.add(profile);
+    if (report.risk === null && report.roomPctEquity !== null) note += ` Drawdown: ${percentage(report.roomPctEquity)} of equity.`;
+    inline.textContent = note;
+    const card = element('section', '', 'compound-result-section');
+    card.append(element('h3', title), element('p', note, 'hedge-callout'));
+    if (!duplicate) {
+      card.append(metrics([
+        ['Account equity', usd(equity)], ['Remaining drawdown', usd(room)],
+        ['Drawdown as % of equity', percentage(report.roomPctEquity)], ['Profit still needed', usd(report.remaining)],
+        [`Drawdown after ${losses ?? 'modeled'} losses`, usd(report.afterStreak)],
+      ]));
+      if (report.steps.length) {
+        card.append(table('Profit checkpoints, not time forecasts', ['Share of remaining goal', 'Additional closed profit', 'Equity', 'Drawdown', 'Risk per trade'], report.steps.map(point => [
+          percentage(point.fraction), usd(point.added), usd(point.equity), usd(point.room),
+          point.risk !== null && minimum > point.risk ? `${usd(point.risk)} · below minimum` : usd(point.risk),
+        ])), element('p', 'Assumes gains stay in the account and the failure floor and reserve stay fixed. Update this sheet after payouts or floor changes.', 'hedge-help'));
+      } else if (report.remaining === 0) card.append(element('p', 'Booked P&L meets the goal.', 'hedge-help'));
+      else if (report.remaining === null) card.append(element('p', 'Enter a positive profit goal to show your checkpoints.', 'hedge-help'));
+    }
+    sections.push(card);
   }
   return { sections, ready };
 }
@@ -250,26 +296,45 @@ function update() {
   for (const row of savedRows()) {
     row.querySelector('[data-vest-room]').disabled = !row.querySelector('input[type="checkbox"]').checked;
   }
-  if (!submitted) return;
-  const parameters = settings();
-  const plan = mode.value === 'vest' ? vestPlan(parameters) : individualPlans(parameters);
+  field('compoundVestAssumptions').hidden = mode.value !== 'vest';
+  field('compoundSingleGuard').hidden = mode.value === 'vest';
+  const plan = mode.value === 'vest' ? vestPlan(settings()) : individualPlans();
   results.replaceChildren(...plan.sections);
   results.hidden = false;
   status.dataset.state = plan.ready ? 'ready' : 'attention';
-  status.textContent = plan.ready ? 'Projection calculated from your inputs.' : 'Review the inputs and risk checks below.';
+  status.textContent = mode.value === 'vest' ? (plan.ready ? 'Projection calculated from your inputs.' : 'See current risk below. Trade history is only needed for a time estimate.')
+    : plan.ready ? 'Updates as you type. These are planning limits, not position sizes.' : 'Enter your account numbers to see a preview as you type.';
 }
 
 function addIndividual(saved) {
   const row = field('compoundIndividualTemplate').content.firstElementChild.cloneNode(true);
   row.dataset.compoundAccount = `manual-${nextRowId++}`;
   const picker = rowField(row, 'profile');
-  picker.replaceChildren(new Option('Manual account', ''), ...profiles.individual.map(profile => new Option(profile.name, profile.id)));
+  picker.replaceChildren(new Option('Manual account', ''), ...selectableProfiles.map(profile => new Option(profile.name, profile.id)));
   for (const input of row.querySelectorAll('[data-field]')) {
     if (typeof saved?.[input.dataset.field] !== 'string') continue;
     if (input !== picker || [...picker.options].some(option => option.value === saved.profile)) input.value = saved[input.dataset.field];
   }
+  if (saved?.equity === undefined && picker.value) rowField(row, 'equity').value = selectableProfiles.find(profile => profile.id === picker.value)?.equity ?? '';
   rows.append(row);
   return row;
+}
+
+function showPicker() {
+  sheetPicker.replaceChildren(...library.sheets.map((sheet, index) => new Option(sheet.name.trim() || `Sheet ${index + 1}`, sheet.id)));
+  sheetPicker.value = activeSheet().id;
+  field('sheetRemove').hidden = library.sheets.length < 2;
+  field('sheetRemove').textContent = 'Delete sheet';
+  delete field('sheetRemove').dataset.confirm;
+}
+
+function saveLibrary() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(library));
+    field('sheetStatus').textContent = 'Saved in this browser, not across devices.';
+  } catch {
+    field('sheetStatus').textContent = 'Could not save in this browser. Keep this page open to retain changes.';
+  }
 }
 
 function remember() {
@@ -280,16 +345,31 @@ function remember() {
     const room = row.querySelector('[data-vest-room]');
     return room.value !== room.defaultValue ? [[row.dataset.vestProfile, room.value]] : [];
   }));
-  try { localStorage.setItem(storageKey, JSON.stringify({ values, accounts, selectedVest, vestRooms })); } catch {}
+  Object.assign(activeSheet(), { values, accounts, selectedVest, vestRooms });
+  saveLibrary();
 }
 
-for (const id of settingsFields) {
-  const value = draft?.values?.[id];
-  const input = field(id);
-  if (typeof value === 'string' && (input.tagName !== 'SELECT' || [...input.options].some(option => option.value === value))) input.value = value;
+function loadSheet() {
+  const draft = activeSheet();
+  sheetName.value = draft.name;
+  for (const id of settingsFields) {
+    const value = draft.values?.[id];
+    const input = field(id);
+    input.value = typeof value === 'string' && (input.tagName !== 'SELECT' || [...input.options].some(option => option.value === value)) ? value : defaults[id];
+  }
+  rows.replaceChildren();
+  const restored = Array.isArray(draft.accounts) && draft.accounts.length ? draft.accounts : [{}];
+  for (const row of restored) addIndividual(row);
+  for (const row of savedRows()) {
+    const id = row.dataset.vestProfile;
+    row.querySelector('input[type="checkbox"]').checked = draft.selectedVest?.includes(id) ?? false;
+    const input = row.querySelector('[data-vest-room]');
+    input.value = Object.hasOwn(draft.vestRooms ?? {}, id) ? draft.vestRooms[id] : input.defaultValue;
+  }
+  showPicker();
+  update();
 }
-const restored = Array.isArray(draft?.accounts) && draft.accounts.length ? draft.accounts : [{}];
-for (const row of restored) addIndividual(row);
+
 if (profiles.vest.length) {
   savedVest.append(element('p', 'Saved room starts from your Risk Calculator snapshot. Adjust it to reflect closed equity.', 'hedge-help'));
   for (const profile of profiles.vest) {
@@ -298,7 +378,6 @@ if (profiles.vest.length) {
     const label = element('label', '', 'check-row');
     const checkbox = element('input');
     checkbox.type = 'checkbox';
-    checkbox.checked = Array.isArray(draft?.selectedVest) && draft.selectedVest.includes(profile.id);
     const name = element('span', profile.name);
     name.setAttribute('data-vest-name', '');
     label.append(checkbox, name);
@@ -309,7 +388,6 @@ if (profiles.vest.length) {
     room.step = 'any';
     room.inputMode = 'decimal';
     room.defaultValue = profile.room === null ? '' : String(profile.room);
-    if (typeof draft?.vestRooms?.[profile.id] === 'string') room.value = draft.vestRooms[profile.id];
     room.setAttribute('data-vest-room', '');
     roomLabel.append(element('span', 'Usable room from closed equity · USD', 'compound-field-caption'), room);
     row.append(label, roomLabel);
@@ -324,9 +402,10 @@ if (profiles.vest.length) {
 form.addEventListener('input', event => {
   const row = event.target.closest('[data-compound-account]');
   if (row && event.target.dataset.field === 'profile') {
-    const profile = profiles.individual.find(item => item.id === event.target.value);
+    const profile = selectableProfiles.find(item => item.id === event.target.value);
     rowField(row, 'name').value = profile?.name ?? '';
     rowField(row, 'room').value = profile?.room ?? '';
+    rowField(row, 'equity').value = profile?.equity ?? '';
     rowField(row, 'earned').value = '';
     rowField(row, 'minimum').value = '';
   }
@@ -349,9 +428,41 @@ rows.addEventListener('click', event => {
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
-  submitted = true;
   remember();
   update();
   field('compoundResultsTitle').focus();
 });
-update();
+sheetPicker.addEventListener('change', () => {
+  library.active = sheetPicker.value;
+  loadSheet();
+  saveLibrary();
+});
+sheetName.addEventListener('input', () => {
+  activeSheet().name = sheetName.value;
+  showPicker();
+  saveLibrary();
+});
+field('sheetNew').addEventListener('click', () => {
+  const newSheet = { id: globalThis.crypto.randomUUID(), name: `Sheet ${library.sheets.length + 1}` };
+  library.sheets.push(newSheet);
+  library.active = newSheet.id;
+  loadSheet();
+  saveLibrary();
+  sheetName.focus();
+  sheetName.select();
+});
+field('sheetRemove').addEventListener('click', event => {
+  const button = event.currentTarget;
+  if (library.sheets.length < 2) return;
+  if (button.dataset.confirm !== activeSheet().id) {
+    button.dataset.confirm = activeSheet().id;
+    button.textContent = 'Confirm delete sheet';
+    return;
+  }
+  library.sheets = library.sheets.filter(sheet => sheet.id !== library.active);
+  library.active = library.sheets[0].id;
+  loadSheet();
+  saveLibrary();
+  sheetPicker.focus();
+});
+loadSheet();
