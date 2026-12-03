@@ -16,6 +16,8 @@ const handoff=readZoneHandoff(session,sheetToken);
 const imported=new Map(handoff?.accounts.map(a=>[a.id,a])??[]);
 if(handoff) selected=new Set(imported.keys());
 $('compoundSource').hidden=!sheetToken;
+$('plannerRiskOverrides').open=!handoff;
+$('riskOverrideTitle').textContent=handoff?'Lower these limits (optional)':'Set manual limits';
 $('compoundStatus').textContent=handoff
  ? 'Using '+handoff.sheet+' · drawdown snapshot from the Compound Calculator. Check balances before sizing.'
  : 'This sheet could not be loaded in this tab. Return to the Compound Calculator and choose Use in Zone Planner again.';
@@ -199,8 +201,12 @@ function render(){
  if($('sizes').innerHTML!==html)$('sizes').innerHTML=html;
  const amounts=handoff?.accounts.map(row=>{
   const current=displayedCaps.get(row.id);
-  return '<li>'+esc(row.name+': '+(!selected.has(row.id)?'not selected':current?.cap==null?'confirm saved drawdown':
-   usd(current.cap)+' max loss · '+usd(current.available)+' usable drawdown'))+'</li>';
+  const status=!selected.has(row.id)?'Not selected.':current?.cap==null?'Confirm saved drawdown before sizing.':'';
+  const readOnly=(label,value)=>'<label class="guide-field"><span>'+label+'</span><input type="text" value="'+esc(usd(value))+'" readonly></label>';
+  return '<article class="size-card compound-risk-card"><h3>'+esc(row.name)+'</h3>'+ (status?'<p>'+esc(status)+'</p>':
+   '<div class="guide-fields">'+readOnly('Drawdown used',current.available)+readOnly('Max loss for this trade',current.cap)+'</div>'+
+   (current.cap<row.risk||current.available<row.room?'<small class="notes">'+esc('Sheet imported '+usd(row.room)+' drawdown and '+usd(row.risk)+' max loss. A tighter limit applies.')+'</small>':''))
+   +'</article>';
  }).join('')??'';
  if($('compoundAmounts').innerHTML!==amounts)$('compoundAmounts').innerHTML=amounts;
  zones.forEach((z,i)=>{const text=inline[i].length?inline[i].join(''):(z.entry?'<small>Choose an account for size.</small>':'<small>Enter a price to see sizing here.</small>');

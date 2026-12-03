@@ -18,16 +18,19 @@
 <p id="accountHelp" role="status"></p>
 <div class="simple-buttons"><button type="button" id="saveAccount" class="guide-primary">Save planner account</button><button type="button" id="cancelAccount" class="guide-secondary">Cancel</button></div>
 </div>
-<div class="guide-fields">
 <div id="compoundSource" hidden>
 <p id="compoundStatus" class="notes"></p>
-<ul id="compoundAmounts" class="notes"></ul>
+<div id="compoundAmounts"></div>
 <a href="../../planner/compound/">Back to compound sheet</a>
 <button type="button" id="clearCompound" class="guide-secondary">Use manual limits instead</button>
 </div>
-<div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>Optional lower limit. A compound sheet already supplies each account’s drawdown.</small></div>
-<div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank: use the imported limits, or leave room for three losing ideas in manual mode.</small></div>
+<details id="plannerRiskOverrides" open>
+<summary id="riskOverrideTitle">Lower these limits (optional)</summary>
+<div class="guide-fields">
+<div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>This cannot raise an account’s available drawdown.</small></div>
+<div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank uses the imported cap, or leaves room for three losing ideas in manual mode.</small></div>
 </div>
+</details>
 </section>
 <section class="guide-panel" aria-labelledby="setupTitle">
 <h2 id="setupTitle">2. Map the setup</h2>
