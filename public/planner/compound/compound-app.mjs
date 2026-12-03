@@ -1,3 +1,4 @@
+import { writeZoneHandoff } from '../../compound-zone.mjs';
 import { compoundPresets, computeSheet } from '../../compound-sheet.mjs';
 import { projectCompound } from '../../compound.mjs';
 import { readCompoundProfiles } from '../../compound-accounts.mjs';
@@ -228,6 +229,7 @@ function vestPlan(parameters) {
 
 function individualPlans() {
   const sections = [];
+  const budgetRows = [];
   let ready = false;
   const usedProfiles = new Set();
   for (const [index, row] of rowList().entries()) {
@@ -260,6 +262,10 @@ function individualPlans() {
       ready = true;
     }
     if (profile) usedProfiles.add(profile);
+    budgetRows.push(!duplicate && report.risk !== null ? {
+      id: profile || `compound-manual-${activeSheet().id}-${index + 1}`, name: title, saved: !!profile,
+      room, risk: report.risk,
+    } : null);
     if (report.risk === null && report.roomPctEquity !== null) note += ` Drawdown: ${percentage(report.roomPctEquity)} of equity.`;
     inline.textContent = note;
     const card = element('section', '', 'compound-result-section');
@@ -280,7 +286,7 @@ function individualPlans() {
     }
     sections.push(card);
   }
-  return { sections, ready };
+  return { sections, ready, budgetRows };
 }
 
 function update() {
@@ -300,6 +306,7 @@ function update() {
   field('compoundSingleGuard').hidden = mode.value === 'vest';
   field('scenarioControls').hidden = mode.value === 'vest';
   const plan = mode.value === 'vest' ? vestPlan(settings()) : individualPlans();
+  field('sendToZones').hidden = mode.value === 'vest';
   results.replaceChildren(...plan.sections);
   results.hidden = false;
   status.dataset.state = plan.ready ? 'ready' : 'attention';
@@ -364,6 +371,7 @@ function remember() {
 }
 
 function loadSheet() {
+  field('zoneSendNotice').textContent = '';
   const draft = activeSheet();
   sheetName.value = draft.name;
   for (const id of settingsFields) {
@@ -482,6 +490,30 @@ field('sheetRemove').addEventListener('click', event => {
   loadSheet();
   saveLibrary();
   sheetPicker.focus();
+});
+field('sendToZones').addEventListener('click', () => {
+  if (mode.value !== 'individual') return;
+  const notice = field('zoneSendNotice');
+  const { budgetRows } = individualPlans();
+  const missing = budgetRows.findIndex(row => row === null);
+  if (missing >= 0) {
+    notice.textContent = 'Finish the risk inputs for every account you want to send.';
+    rowList()[missing]?.querySelector('[data-inline-risk]')?.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const token = crypto.randomUUID();
+  const sheet = activeSheet();
+  const title = (sheet.batch ? `${sheet.batch.name} · ` : '') + (sheet.name.trim() || 'Compound sheet');
+  let session;
+  try { session = sessionStorage; } catch {}
+  if (!writeZoneHandoff(session, token, { sheet:title, accounts:budgetRows })) {
+    notice.textContent = 'This browser blocked the handoff. You can still enter these amounts in the Zone Planner manually.';
+    return;
+  }
+  remember();
+  const target = new URL('../../guide/zones/', location.href);
+  target.searchParams.set('sheet', token);
+  location.assign(target);
 });
 field('makeScenarios').addEventListener('click', () => {
   const notice = field('scenarioNotice');
