@@ -1,3 +1,4 @@
+import {liquidityGate} from './liquidity-gate.mjs';
 // Planning weights and caps are transparent heuristics, not an estimated trading edge.
 export const timeframes=[
   ['monthly','Monthly',6],['weekly','Weekly',5],['daily','Daily',4],
@@ -22,8 +23,10 @@ export function assessConfluence({main, anchor, invalidation, observations={}}={
     const levelSide=sideFrom(row.anchor,row.invalidation);
     const hasLevels=row.hasLevels??(positive(row.anchor)||positive(row.invalidation));
     const valid=!hasLevels||levelSide===row.direction;
-    const confirmed=row.status==='confirmed'&&valid;
-    return [{id,label,dir:row.direction,weight,confirmed,valid,mapped:levelSide===row.direction}];
+    const gate=liquidityGate({enabled:row.liquidity,side:row.direction,target:row.liquidityPrice,
+      extreme:row.liquidityExtreme,invalidation:row.invalidation});
+    const confirmed=row.status==='confirmed'&&valid&&gate.pass;
+    return [{id,label,dir:row.direction,weight,confirmed,valid,mapped:levelSide===row.direction,gate}];
   });
   const valid=rows.filter(row=>row.valid);
   const aligned=valid.filter(row=>row.dir===direction);
@@ -33,6 +36,7 @@ export function assessConfluence({main, anchor, invalidation, observations={}}={
   const base={direction,rows,alignedScore,opposingScore,mainFraction:1,counterFraction:0};
   if(!direction||!lowerFrames(main).length||!rows.length)return {...base,status:'UNSCORED'};
   if(!valid.length)return {...base,status:'CHECK LEVELS', mainFraction:0};
+  if(rows.some(row=>row.dir===direction&&row.gate.state!=='off'&&(!row.gate.pass||!row.valid)))return {...base,status:'WAIT FOR SWEEP',mainFraction:0};
   const alignedConfirmed=aligned.filter(row=>row.confirmed);
   const counterFraction=opposing.some(row=>row.confirmed&&row.mapped)?.25:0;
   if(!alignedConfirmed.length)return {...base,status:'WAIT',mainFraction:0,counterFraction};

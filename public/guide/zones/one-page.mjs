@@ -1,3 +1,4 @@
+import {liquidityGate,markedLiquidity} from './liquidity-gate.mjs';
 import {suggestZoneStops,zonePatterns} from './zone-stops.mjs';
 import {readSetupJournal,writeSetupJournal} from './setup-journal.mjs';
 import {allocateConfluence,assessConfluence,lowerFrames,timeframes,timeframeRole} from './confluence.mjs';
@@ -40,6 +41,18 @@ $('chart').append(option('','Choose instrument'));
 for(const s of profile.instruments)$('chart').append(option(s.id,s.symbol+' · '+s.platform));
 $('chart').value=saved.chart??profile.instrumentId??'';
 const contexts={};
+const liquidityTypes=[['','Choose label (optional)'],['swing','Swing high / low'],['equal','Equal highs / lows'],
+ ['session','Session high / low'],['previous','Previous period high / low'],['manual','Other marked level']];
+function liquidityFields(id,item){
+ if(id==='1m')return '';
+ return '<details class="liquidity-fields"'+(item.liquidity?' open':'')+'><summary>Liquidity before reversal</summary>'+
+  '<label class="guide-check"><input type="checkbox" id="liq-required-'+id+'"'+(item.liquidity?' checked':'')+'><span>Require a sweep before this setup confirms</span></label>'+
+  '<div id="liq-fields-'+id+'"'+(item.liquidity?'':' hidden')+'><div class="guide-fields">'+
+  zoneSelect('liq-type-'+id,'Liquidity type',liquidityTypes,item.liquidityType)+
+  priceInput('liq-price-'+id,'Liquidity target price',item.liquidityPrice)+
+  priceInput('liq-extreme-'+id,'Observed sweep high or low',item.liquidityExtreme)+'</div>'+
+  '<p id="liq-state-'+id+'" class="notes"></p><p id="liq-hint-'+id+'" class="notes"></p></div></details>';
+}
 let contextFrame='';
 function drawContext(){
  const frame=value('mainTimeframe');
@@ -53,7 +66,7 @@ function drawContext(){
    [['','Not mapped'],['long','Bullish'],['short','Bearish']].map(([v,t])=>'<option value="'+v+'"'+(item.direction===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    '<label class="guide-field"><span>Structure stage</span><select id="context-status-'+esc(id)+'"><option value="forming">Forming</option><option value="confirmed"'+(item.status==='confirmed'?' selected':'')+'>Confirmed on my chart</option></select></label>'+
    priceInput('context-anchor-'+id,'Local BOS return-to-origin (optional)',item.anchor)+
-   priceInput('context-inv-'+id,'Local invalidation (optional)',item.invalidation)+'</div>'+
+   priceInput('context-inv-'+id,'Local invalidation (optional)',item.invalidation)+'</div>'+liquidityFields(id,item)+
    '<button type="button" data-level-frame="'+esc(id)+'" class="guide-secondary">+ Add entry zone on '+esc(label)+'</button></details>';
  }).join(''):'<p class="notes">'+esc(frame?'No lower timeframes for this selection.':'Choose the main setup timeframe first.')+'</p>';
 }
@@ -61,7 +74,10 @@ function readContext(){
  for(const [id] of lowerFrames(contextFrame)){
   const direction=$('context-side-'+id);
   if(!direction)continue;
-  contexts[id]={direction:direction.value,status:value('context-status-'+id),
+  const gated=$('liq-required-'+id);
+  contexts[id]={liquidity:gated?.checked===true,liquidityType:gated?value('liq-type-'+id):'',
+   liquidityPrice:gated?value('liq-price-'+id):'',liquidityExtreme:gated?value('liq-extreme-'+id):'',
+   direction:direction.value,status:value('context-status-'+id),
    anchor:value('context-anchor-'+id),invalidation:value('context-inv-'+id),
    open:direction.closest('details').open};
  }
@@ -70,7 +86,29 @@ $('mainTimeframe').append(...timeframes.map(([id,label])=>option(id,label+' · '
 $('mainTimeframe').addEventListener('change',()=>{
  readContext();drawContext();if(value('mainTimeframe'))$('lowerContext').open=true;render();
 });
-drawContext();
+function refreshLiquidity(){
+ for(const [id] of lowerFrames(contextFrame)){
+  const row=contexts[id],pane=$('liq-fields-'+id);
+  if(!pane||!row)continue;
+  pane.hidden=!row.liquidity;
+  if(!row.liquidity)continue;
+  const side=row.direction, anchor=num(row.anchor), invalidation=num(row.invalidation);
+  const state=liquidityGate({enabled:true,side,target:num(row.liquidityPrice),extreme:num(row.liquidityExtreme),invalidation}).state;
+  const end=side==='short'?'high':'low';
+  const messages={
+   direction:'Choose this timeframe’s direction first.',
+   mark:'Mark a liquidity '+end+' to watch before looking for a reversal.',
+   outside:'The liquidity target is at or past invalidation. Mark a valid target before the setup fails.',
+   wait:'WAIT · A touch does not count. Enter the observed '+end+' once price trades '+(side==='short'?'above':'below')+' the target.',
+   invalidated:'WAIT · The observed excursion reached setup invalidation. Recheck this setup.',
+   swept:row.status==='confirmed'?'Sweep recorded; your marked chart confirmation now counts.':'Sweep recorded; now wait for separate chart confirmation of the reversal.',
+  };
+  $('liq-state-'+id).textContent=messages[state]??'';
+  const references=['Monthly','Weekly','Daily'].map((label,index)=>({label,price:num(value((side==='short'?'high':'low')+index))}));
+  const hints=markedLiquidity({side,anchor,invalidation,references});
+  $('liq-hint-'+id).textContent=hints.length?'From your marked chart references: '+hints.map(x=>x.label+' '+end+' '+fmt(x.price,12)).join(' · ')+'. Use only levels you’ve checked.':'No eligible marked references. Enter a swing, equal or session '+end+' from the chart.';
+ }
+}
 function allAccounts(){
  const native=profile.accounts.map(a=>{
   const override=quick.find(q=>q.id===a.id);
@@ -279,7 +317,7 @@ $('loadJournalSetup').onclick=()=>{
  for(const key of ['chart','mainTimeframe','anchor','invalidation','buffer','wick'])$(key).value=plan[key]|| (key==='buffer'?'2':'');
  for(const key of ['high0','low0','high1','low1','high2','low2'])$(key).value=plan.references?.[key]??'';
  for(const key of Object.keys(contexts))delete contexts[key];
- for(const [key,row] of Object.entries(plan.contexts??{}))contexts[key]={...row,status:'forming'};
+ for(const [key,row] of Object.entries(plan.contexts??{}))contexts[key]={...row,status:'forming',liquidityExtreme:''};
  zones=plan.zones?.length?plan.zones.map(row=>({...row})):[{}];
  drawZones();drawContext();$('lowerContext').open=!!plan.mainTimeframe;$('samePrices').checked=false;
  $('journalName').value=record.name;
@@ -327,15 +365,16 @@ function render(){
  const direction=anchor>inv?'LONG':'SHORT';
  $('setupMap').textContent=mappedRange?direction+' geometry · '+fmt(Math.abs(anchor-inv),10)+' points, BOS to invalidation. Only entered Level prices get sized.'
   :!(anchor>0)?'Next: enter the BOS return-to-origin level.':'Next: enter a different setup invalidation.';
- readContext();
+ readContext();refreshLiquidity();
  const context=assessConfluence({main:value('mainTimeframe'),anchor,invalidation:inv,
-  observations:Object.fromEntries(Object.entries(contexts).map(([id,row])=>[id,{...row,anchor:num(row.anchor),invalidation:num(row.invalidation),hasLevels:!!(row.anchor||row.invalidation)}]))});
+  observations:Object.fromEntries(Object.entries(contexts).map(([id,row])=>[id,{...row,anchor:num(row.anchor),invalidation:num(row.invalidation),hasLevels:!!(row.anchor||row.invalidation),liquidityPrice:num(row.liquidityPrice),liquidityExtreme:num(row.liquidityExtreme)}]))});
  const hasContext=context.status!=='UNSCORED';
  const contextBanner=$('confluenceStatus');
  contextBanner.hidden=!hasContext;
  if(hasContext){
   const msg={
    WAIT:'Wait for confirmation in the main direction before sizing it.',
+   'WAIT FOR SWEEP':'A required liquidity sweep in the main direction is still pending. No main setup size yet.',
    'CHECK LEVELS':'Check that local BOS and invalidation match the direction you marked.',
    MIXED:'Mixed structure: the planner is holding part of the main cap back.',
    ALIGNED:'Your confirmed lower structure aligns with the main idea. The account cap stays unchanged.',
@@ -378,7 +417,7 @@ function render(){
   const flag=tentative?' · illustrative chart prices':'';
   const options=choices?.length>1?'<div class="guide-field"><label for="match-'+esc(a.id)+'">Execution contract</label><select data-acc="'+esc(a.id)+'" id="match-'+esc(a.id)+'"><option value="">Choose contract</option>'+
    choices.map(s=>'<option value="'+esc(s.id)+'"'+(i?.id===s.id?' selected':'')+'>'+esc(s.symbol)+'</option>').join('')+'</select></div>':'';
-  let next=hasContext&&allocated?.main===0&&base.cap>0?'WAIT: confirm structure in the main direction before sizing.':q.next;
+  let next=hasContext&&allocated?.main===0&&base.cap>0?(context.status==='WAIT FOR SWEEP'?'WAIT: record the required liquidity sweep first.':'WAIT: confirm structure in the main direction before sizing.'):q.next;
   if(a.missingSaved)next='This saved profile is no longer available. Reopen the Compound Calculator and choose a current account.';
   else if(sheetToken&&!rowPlan)next='Not included in this sheet. Use manual limits to size this account.';
   else if(rowPlan&&!a.platform)next='Select Set venue beside this account to match a contract.';
@@ -425,8 +464,19 @@ function render(){
  });
 }
 $('sizes').addEventListener('change',e=>{if(!e.target.dataset.acc)return;mapped[e.target.dataset.acc]=e.target.value;$('samePrices').checked=false;persist();render();});
-function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor,#setupJournal')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
+function onEdit(e){
+ const targetId=e.target.id??'';
+ if(targetId.startsWith('liq-price-')||targetId.startsWith('context-side-')){
+  const frame=targetId.startsWith('liq-price-')?targetId.slice(10):targetId.slice(13);
+  const observed=$('liq-extreme-'+frame);
+  if(observed&&e.type==='input')observed.value='';
+ }
+ if(e.type==='input'){
+  const match=targetId.match(/^(?:liq-price-|liq-extreme-|liq-required-|context-side-)(.+)$/);
+  if(match&&$('liq-required-'+match[1])?.checked)$('context-status-'+match[1]).value='forming';
+ }
+ if(e.target.closest?.('#sizes,#accounts,#accountEditor,#setupJournal')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
 document.addEventListener('input',onEdit);
 document.addEventListener('change',onEdit);
 window.addEventListener('pageshow',render);
-syncAccounts();drawZones();render();
+syncAccounts();drawZones();drawContext();render();
