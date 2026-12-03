@@ -263,7 +263,7 @@ function individualPlans() {
     }
     if (profile) usedProfiles.add(profile);
     budgetRows.push(!duplicate && report.risk !== null ? {
-      id: profile || `compound-manual-${activeSheet().id}-${index + 1}`, name: title, saved: !!profile,
+      id: profile || `compound-manual-${row.dataset.sheetRowId}`, name: title, saved: !!profile,
       room, risk: report.risk,
     } : null);
     if (report.risk === null && report.roomPctEquity !== null) note += ` Drawdown: ${percentage(report.roomPctEquity)} of equity.`;
@@ -317,6 +317,7 @@ function update() {
 function addIndividual(saved) {
   const row = field('compoundIndividualTemplate').content.firstElementChild.cloneNode(true);
   row.dataset.compoundAccount = `manual-${nextRowId++}`;
+  row.dataset.sheetRowId = saved?.rowId ?? crypto.randomUUID();
   const picker = rowField(row, 'profile');
   picker.replaceChildren(new Option('Manual account', ''), ...selectableProfiles.map(profile => new Option(profile.name, profile.id)));
   for (const input of row.querySelectorAll('[data-field]')) {
@@ -360,7 +361,7 @@ function saveLibrary() {
 
 function remember() {
   const values = Object.fromEntries(settingsFields.map(id => [id, field(id).value]));
-  const accounts = rowList().map(row => Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input => [input.dataset.field, input.value])));
+  const accounts = rowList().map(row => ({ rowId: row.dataset.sheetRowId, ...Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input => [input.dataset.field, input.value])) }));
   const selectedVest = checkedVestRows().map(row => row.dataset.vestProfile);
   const vestRooms = Object.fromEntries(savedRows().flatMap(row => {
     const room = row.querySelector('[data-vest-room]');
