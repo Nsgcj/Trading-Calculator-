@@ -5,30 +5,40 @@
 </head><body><main class="guide-shell simple">
 <header class="guide-bar"><a class="guide-brand" href="../../">← Risk Desk</a><span class="guide-local">FUNDAMENTAL SOP</span></header>
 <div class="simple-intro"><h1>Zone Planner</h1><p>One setup. Size it across your accounts.</p></div>
-<section class="guide-panel" aria-label="Trading accounts"><details id="accountPicker"><summary id="accountSummary">Select saved accounts</summary><div id="accounts"></div><a href="../../#accountSelect">Edit account profiles in Risk Desk</a></details>
+<section class="guide-panel" aria-label="Trading accounts">
+<h2>1. Accounts and risk</h2>
+<details id="accountPicker"><summary id="accountSummary">Select saved accounts</summary><div id="accounts"></div></details>
+<div class="simple-buttons"><button type="button" id="addAccount" class="guide-secondary">+ Add a quick account</button></div>
+<div id="accountEditor" hidden>
+<div class="guide-fields">
+<div class="guide-field"><label for="quickName">Account label</label><input id="quickName" maxlength="70"></div>
+<div class="guide-field"><label for="quickPlatform">Execution platform</label><select id="quickPlatform"><option value="vest">Vest perp</option><option value="futures">Futures prop</option><option value="perp-custom">Custom perp</option><option value="custom">Other broker</option></select></div>
+<div class="guide-field"><label for="quickRoom">Remaining drawdown for this account</label><input id="quickRoom" type="number" min="0" step="any" inputmode="decimal"></div>
+</div>
+<p id="accountHelp" role="status"></p>
+<div class="simple-buttons"><button type="button" id="saveAccount" class="guide-primary">Save planner account</button><button type="button" id="cancelAccount" class="guide-secondary">Cancel</button></div>
+</div>
+<div class="guide-fields">
+<div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>Can lower, never raise, an account’s available drawdown.</small></div>
+<div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank: leave room for three losing ideas per account.</small></div>
+</div>
 </section>
 <section class="guide-panel" aria-labelledby="setupTitle">
-<h2 id="setupTitle">1. Map the setup</h2>
+<h2 id="setupTitle">2. Map the setup</h2>
 <div class="guide-fields">
 <div class="guide-field"><label for="chart">Chart instrument</label><select id="chart"></select></div>
-<div class="guide-field"><label for="attempts">Ideas to leave room for</label><input id="attempts" type="number" min="1" max="50" value="3"></div>
-<div class="guide-field"><label for="entry">Main entry</label><input id="entry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7401.00"></div>
-<div class="guide-field"><label for="invalidation">Main invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal" placeholder="e.g. 7380.50"></div>
+<div class="guide-field"><label for="anchor">BOS return-to-origin level</label><input id="anchor" type="number" step="any" inputmode="decimal" placeholder="e.g. 7322.25"><small>This anchors the range. It is not an order.</small></div>
+<div class="guide-field"><label for="invalidation">Setup invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal" placeholder="e.g. 7674.50"></div>
 </div>
-<div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add an entry zone</button></div>
-<div id="additional"></div>
-<details id="structure"><summary>Daily / 4H trend and 30m / 15m pullbacks</summary>
-<p>One setup: the Daily and 4H frame the trade; 30m and 15m refine entries within it. The 1m is the execution trigger.</p>
-<div class="guide-fields" id="context"></div>
-<div id="contextNote" role="status"></div></details>
-<details id="pullbacks"><summary>Add scalp invalidation and targets inside this setup</summary>
-<p>Use the 30m or 15m pullback level for that entry. The scalp stop must stay inside the main range. The chart levels are yours to confirm.</p>
-<div id="pullbackFields"></div></details>
+<p id="setupMap" role="status"></p>
+<div id="levels"></div>
+<div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add level</button></div>
+<details><summary>Optional chart references: previous highs and lows</summary><div id="referenceFields" class="guide-fields"></div><small>For chart context only. Enter your actual entry prices below the setup; the planner won’t guess your Fib orientation.</small></details>
 <details><summary>Adjust stop buffer</summary><div class="guide-field"><label for="buffer">Intraday buffer (ticks beyond invalidation)</label><input type="number" id="buffer" value="2" min="1" max="100"><small>Default is a two-tick planning suggestion, not protection against a wick. Scalp preview uses one tick beyond the local level. Both round away from invalidation.</small></div><div class="guide-field"><label for="wick">Observed wick extreme beyond invalidation (optional)</label><input id="wick" type="number" min="0" step="any" inputmode="decimal"><small>If supplied, the intraday buffer starts past that wick instead.</small></div></details>
 </section>
 <section class="guide-panel" aria-labelledby="accountTitle">
-<h2 id="accountTitle">2. Size it by account</h2>
-<div id="mixed" hidden><label class="guide-check"><input id="samePrices" type="checkbox"><span>The price levels entered apply on the selected execution contracts.</span></label><small>Futures and perps can quote different prices. Plan separately if the levels differ.</small></div>
+<h2 id="accountTitle">3. Sizes by account</h2>
+<div id="mixed" hidden><label class="guide-check"><input id="samePrices" type="checkbox"><span>The price levels entered apply on the selected execution contracts.</span></label><small>You can see illustrations now. Verify prices on each execution contract before using them.</small></div>
 <div id="sizes" aria-live="polite"></div>
 <p class="guide-disclaimer">Planning estimates, not orders. The account’s saved drawdown and limits are used; correct them when they change. Sizes model two ticks of slippage plus any saved or published fees. They don’t guarantee a fill or stop price.</p>
 </section>
