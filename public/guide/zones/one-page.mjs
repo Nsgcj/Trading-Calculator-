@@ -42,11 +42,15 @@ function allAccounts(){
   if(hasBalance)return {...a,name:override.name,plannerLimit:override.room};
   return {...a,name:override.name,equity:override.room,floor:0,reserve:0,verified:false,plannerOnly:true};
  });
- const manualFromSheet=[...imported.values()].filter(row=>!row.saved&&!native.some(a=>a.id===row.id)&&!quick.some(a=>a.id===row.id))
-  .map(row=>({...row, equity:row.room,floor:0,reserve:0,verified:false,plannerOnly:true}));
+ const manualFromSheet=[...imported.values()].filter(row=>!row.saved&&!native.some(a=>a.id===row.id))
+  .map(row=>{
+   const edit=quick.find(q=>q.id===row.id);
+   return {...row, platform:edit?.platform??row.platform, plannerLimit:edit?.sheetLimit, equity:row.room,
+     floor:0,reserve:0,verified:false,plannerOnly:true};
+  });
  const missingSaved=[...imported.values()].filter(row=>row.saved&&!native.some(a=>a.id===row.id))
   .map(row=>({id:row.id,name:row.name,platform:'',missingSaved:true}));
- return [...native,...manualFromSheet,...missingSaved,...quick.filter(q=>!native.some(a=>a.id===q.id)&&!imported.get(q.id)?.saved).map(q=>({
+ return [...native,...manualFromSheet,...missingSaved,...quick.filter(q=>!native.some(a=>a.id===q.id)&&!imported.has(q.id)&&!q.id.startsWith('compound-manual-')).map(q=>({
   id:q.id,name:q.name,platform:q.platform,instrumentId:mapped[q.id],equity:q.room,floor:0,reserve:0,
   maxQuantity:null,verified:false,plannerOnly:true
  }))];
@@ -71,7 +75,8 @@ function openEditor(id){
  if(![...$('quickPlatform').options].some(o=>o.value===platform))$('quickPlatform').append(option(platform,platform));
  $('quickPlatform').value=platform;
  $('quickPlatform').disabled=!!a&&profile.accounts.some(o=>o.id===id);
- $('quickRoom').value=q?.room??(a?getHeadroom(a)?.raw??'':'');
+ $('quickRoom').value=imported.has(id)&&!imported.get(id).saved
+  ? a?.plannerLimit??imported.get(id).room : q?.room??(a?getHeadroom(a)?.raw??'':'');
  $('accountHelp').textContent=a&&!a.plannerOnly?'This is a planner override only. It cannot raise a saved account limit.':'This is a manual planning balance, not a live broker connection.';
  $('quickName').focus();
 }
@@ -81,7 +86,9 @@ $('saveAccount').onclick=()=>{
  const name=value('quickName').trim(),room=num(value('quickRoom')),platform=value('quickPlatform');
  if(!name||!platform||!Number.isFinite(room)||room<0){$('accountHelp').textContent='Enter an account label, execution platform and nonnegative drawdown.';return;}
  const id=editorId??'quick-zone-'+(globalThis.crypto?.randomUUID?.()??String(Date.now()));
- quick=[...quick.filter(q=>q.id!==id),{id,name,room,platform}];
+ const sheetRow=imported.get(id);
+ quick=[...quick.filter(q=>q.id!==id),{id,name,room,platform,
+  sheetLimit:sheetRow&&!sheetRow.saved&&room!==sheetRow.room?room:undefined}];
  selected.add(id);$('accountEditor').hidden=true;editorId=null;$('samePrices').checked=false;
  persist();syncAccounts();render();
 };
