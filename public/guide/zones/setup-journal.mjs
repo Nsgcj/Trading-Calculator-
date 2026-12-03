@@ -31,6 +31,8 @@ function normalizePlan(plan) {
       anchor: input(item?.anchor),
       invalidation: input(item?.invalidation),
       open: item?.open === true,
+      ...(item?.liquidity===true?{liquidity:true,liquidityType:text(item.liquidityType,32),
+        liquidityPrice:input(item.liquidityPrice),liquidityExtreme:input(item.liquidityExtreme)}:{}),
     })),
     references: mapOf(plan.references, input),
   };
