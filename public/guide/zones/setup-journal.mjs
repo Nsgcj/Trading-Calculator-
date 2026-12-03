@@ -20,6 +20,7 @@ function normalizePlan(plan) {
     buffer: input(plan.buffer),
     wick: input(plan.wick),
     zones: (Array.isArray(plan.zones) ? plan.zones : []).filter(object).slice(0, 12).map(zone => ({
+      ...(text(zone.zoneId,180).trim()?{zoneId:text(zone.zoneId,180)}:{}),
       entry: input(zone.entry), local: input(zone.local), target: input(zone.target), open: zone.open === true,
       ...Object.fromEntries(['pattern','frame','parent','low','high'].filter(key=>input(zone[key])!=='')
         .map(key=>[key,['low','high'].includes(key)?input(zone[key]):text(zone[key],32)])),
