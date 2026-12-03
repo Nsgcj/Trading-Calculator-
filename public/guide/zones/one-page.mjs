@@ -331,7 +331,6 @@ function render(){
   const readOnly=(label,value)=>'<label class="guide-field"><span>'+label+'</span><input type="text" value="'+esc(usd(value))+'" readonly></label>';
   return '<article class="size-card compound-risk-card"><h3>'+esc(row.name)+'</h3>'+ (status?'<p>'+esc(status)+'</p>':
    '<div class="guide-fields">'+readOnly('Drawdown used',current.available)+readOnly('Max loss for this trade',current.cap)+'</div>'+
-   (current.cap<row.risk||current.available<row.room?'<small class="notes">'+esc('Sheet imported '+usd(row.room)+' drawdown and '+usd(row.risk)+' max loss. A tighter limit applies.')+'</small>':''))
    (current.cap<row.risk||current.available<row.room?'<small class="notes">'+esc('Sheet imported '+usd(row.room)+' drawdown and '+usd(row.risk)+' max loss. A tighter account or setup limit applies.')+'</small>':''))
    +'</article>';
  }).join('')??'';
