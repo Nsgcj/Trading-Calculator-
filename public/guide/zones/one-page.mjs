@@ -1,3 +1,4 @@
+import { importedIdeaLimit, readZoneHandoff } from '../../compound-zone.mjs';
 import {savedProfiles,matchInstrument,planAccount} from './one-setup.mjs';
 import {getHeadroom,usd,fmt} from '../../engine.mjs';
 import {supportsContractLookup,fetchContractSpec} from '../../contract-specs.mjs';
@@ -9,11 +10,24 @@ let storage;try{storage=localStorage;}catch{}
 const profile=savedProfiles(storage), key='risk-desk-one-setup-accounts-v1';
 let saved={};try{saved=JSON.parse(storage?.getItem(key))??{};}catch{}
 let selected=new Set(Array.isArray(saved.accounts)?saved.accounts:[profile.accountId??'vest']);
+const sheetToken=new URL(location.href).searchParams.get('sheet');
+let session;try{session=sessionStorage;}catch{}
+const handoff=readZoneHandoff(session,sheetToken);
+const imported=new Map(handoff?.accounts.map(a=>[a.id,a])??[]);
+if(handoff) selected=new Set(imported.keys());
+$('compoundSource').hidden=!sheetToken;
+$('compoundStatus').textContent=handoff
+ ? 'Using '+handoff.sheet+' · drawdown snapshot from the Compound Calculator. Check balances before sizing.'
+ : 'This sheet could not be loaded in this tab. Return to the Compound Calculator and choose Use in Zone Planner again.';
+$('clearCompound').onclick=()=>{
+ const target=new URL(location.href);target.searchParams.delete('sheet');location.assign(target);
+};
 let mapped=saved.mapped&&typeof saved.mapped==='object'?{...saved.mapped}:{};
 let quick=Array.isArray(saved.quick)?saved.quick.filter(q=>typeof q?.id==='string'&&typeof q.name==='string'&&Number.isFinite(q.room)&&q.room>=0):[];
 let editorId=null,zones=[{}];
 const current=new Map(),pending=new Set();
-const persist=()=>{try{storage?.setItem(key,JSON.stringify({accounts:[...selected],mapped,chart:value('chart'),quick}));}catch{}};
+const displayedCaps=new Map();
+const persist=()=>{try{storage?.setItem(key,JSON.stringify({accounts:sheetToken?(saved.accounts??[profile.accountId??'vest']):[...selected],mapped,chart:value('chart'),quick}));}catch{}};
 const option=(v,t)=>new Option(t,v);
 const priceInput=(id,label,val='')=>'<div class="guide-field"><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" type="number" step="any" inputmode="decimal" value="'+esc(val)+'"></div>';
 $('referenceFields').innerHTML=['Monthly','Weekly','Daily'].map((x,i)=>priceInput('high'+i,'Previous '+x+' high')+priceInput('low'+i,'Previous '+x+' low')).join('');
@@ -28,7 +42,11 @@ function allAccounts(){
   if(hasBalance)return {...a,name:override.name,plannerLimit:override.room};
   return {...a,name:override.name,equity:override.room,floor:0,reserve:0,verified:false,plannerOnly:true};
  });
- return [...native,...quick.filter(q=>!native.some(a=>a.id===q.id)).map(q=>({
+ const manualFromSheet=[...imported.values()].filter(row=>!row.saved&&!native.some(a=>a.id===row.id)&&!quick.some(a=>a.id===row.id))
+  .map(row=>({...row, equity:row.room,floor:0,reserve:0,verified:false,plannerOnly:true}));
+ const missingSaved=[...imported.values()].filter(row=>row.saved&&!native.some(a=>a.id===row.id))
+  .map(row=>({id:row.id,name:row.name,platform:'',missingSaved:true}));
+ return [...native,...manualFromSheet,...missingSaved,...quick.filter(q=>!native.some(a=>a.id===q.id)&&!imported.get(q.id)?.saved).map(q=>({
   id:q.id,name:q.name,platform:q.platform,instrumentId:mapped[q.id],equity:q.room,floor:0,reserve:0,
   maxQuantity:null,verified:false,plannerOnly:true
  }))];
@@ -42,7 +60,7 @@ function syncAccounts(){
   const span=document.createElement('span');span.textContent=a.name;
   l.append(c,span);
   const edit=document.createElement('button');edit.type='button';edit.className='guide-secondary remove';edit.dataset.edit=a.id;
-  edit.textContent='Edit';edit.setAttribute('aria-label','Edit '+a.name);row.append(l,edit);return row;
+  edit.textContent=!a.platform&&!a.missingSaved?'Set venue':'Edit';edit.disabled=!!a.missingSaved;edit.setAttribute('aria-label','Edit '+a.name);row.append(l,edit);return row;
  }));
 }
 function openEditor(id){
@@ -61,7 +79,7 @@ $('addAccount').onclick=()=>openEditor(null);
 $('cancelAccount').onclick=()=>{$('accountEditor').hidden=true;editorId=null;};
 $('saveAccount').onclick=()=>{
  const name=value('quickName').trim(),room=num(value('quickRoom')),platform=value('quickPlatform');
- if(!name||!Number.isFinite(room)||room<0){$('accountHelp').textContent='Enter an account label and a nonnegative drawdown.';return;}
+ if(!name||!platform||!Number.isFinite(room)||room<0){$('accountHelp').textContent='Enter an account label, execution platform and nonnegative drawdown.';return;}
  const id=editorId??'quick-zone-'+(globalThis.crypto?.randomUUID?.()??String(Date.now()));
  quick=[...quick.filter(q=>q.id!==id),{id,name,room,platform}];
  selected.add(id);$('accountEditor').hidden=true;editorId=null;$('samePrices').checked=false;
@@ -127,19 +145,30 @@ function render(){
  $('mixed').hidden=!cross;
  if(chart&&mappedRange)for(const x of matches)if(x.instrument)refreshSpec(x.instrument);
  const inline=zones.map(()=>[]);
+ displayedCaps.clear();
  const html=matches.map(({a,choices,instrument:i})=>{
   const lookup=i?current.get(i.id):undefined;
   const needs=i&&supportsContractLookup(i)&&(!i.verified||(i.lookupAt&&Date.now()-i.lookupAt>=86400000));
   const available=i&&(lookup??(!needs?i:null));
+  const rowPlan=imported.get(a.id);
+  const remaining=getHeadroom(a)?.usable;
   const drawValues=[num(a.plannerLimit),num(value('drawdownLimit'))].filter(Number.isFinite);
+  const maxDraw=drawValues.length?Math.min(...drawValues):'';
+  const fromSheet=rowPlan?importedIdeaLimit(rowPlan,remaining,maxDraw,num(value('tradeRisk'))):null;
+  const badOverride=[num(value('drawdownLimit')),num(value('tradeRisk'))].some(v=>Number.isFinite(v)&&v<0);
   const q=planAccount({account:a,instrument:available,anchor:value('anchor'),invalidation:value('invalidation'),zones,
-   drawdownLimit:drawValues.length?Math.min(...drawValues):'',tradeRisk:value('tradeRisk'),buffer:value('buffer'),wick:value('wick')});
+   drawdownLimit:badOverride?maxDraw:(fromSheet?.drawdown??maxDraw),
+   tradeRisk:(!handoff&&!sheetToken)||badOverride?value('tradeRisk'):(fromSheet?.risk??0),buffer:value('buffer'),wick:value('wick')});
+  if(rowPlan)displayedCaps.set(a.id,q);
   const tentative=i&&i.symbol!==chart?.symbol&&!$('samePrices').checked;
   const flag=tentative?' · illustrative chart prices':'';
   const options=choices?.length>1?'<div class="guide-field"><label for="match-'+esc(a.id)+'">Execution contract</label><select data-acc="'+esc(a.id)+'" id="match-'+esc(a.id)+'"><option value="">Choose contract</option>'+
    choices.map(s=>'<option value="'+esc(s.id)+'"'+(i?.id===s.id?' selected':'')+'>'+esc(s.symbol)+'</option>').join('')+'</select></div>':'';
   let next=q.next;
-  if(!chart)next='Select the chart instrument.';
+  if(a.missingSaved)next='This saved profile is no longer available. Reopen the Compound Calculator and choose a current account.';
+  else if(sheetToken&&!rowPlan)next='Not included in this sheet. Use manual limits to size this account.';
+  else if(rowPlan&&!a.platform)next='Select Set venue beside this account to match a contract.';
+  else if(!chart)next='Select the chart instrument.';
   else if(!i&&mappedRange&&!choices?.length)next='No matching saved contract for this account.';
   else if(i&&needs&&!available&&mappedRange)next=pending.has(i.id)?'Loading venue order specs…':'Current venue specs unavailable. Verify this contract in Risk Desk before sizing.';
   zones.forEach((z,j)=>{
@@ -153,12 +182,20 @@ function render(){
   const draw=q.drawdown===null?'Drawdown unavailable':usd(q.drawdown)+' remaining drawdown';
   const limited=Number.isFinite(q.available)&&q.available<q.drawdown?' · using '+usd(q.available):'';
   return '<article class="size-card"><h3>'+esc(a.name)+'</h3><p>'+esc(draw+limited)+(q.cap!==null?' · <strong>'+esc(usd(q.cap))+'</strong> idea cap · '+esc(usd(q.perZone))+' reserved per level':'')+'</p>'+
+   (rowPlan?'<small class="notes">'+esc('Compound sheet: '+usd(rowPlan.risk)+' max loss on '+usd(rowPlan.room)+' drawdown'+
+    (q.cap!==null&&q.cap<rowPlan.risk?' · reduced by current drawdown or tighter limit':'')+'.')+'</small>':'')+
    options+(i?'<small class="notes">'+esc(i.symbol+flag)+(available?.lookupAt?' · Specs fetched '+new Date(available.lookupAt).toLocaleTimeString():'')+'</small>':'')+
    (q.stop?'<p><b>Intraday SL:</b> '+fmt(q.stop,10)+' · '+q.side.toUpperCase()+'</p>'+
     (q.rows.some(z=>z.intraday?.planOnly||z.scalp?.planOnly)?'<small>Contest account is plan-only.</small>':'')+
     (available.verified&&a.verified?'':'<small>Verify saved account and contract settings before use.</small>'):'<p>'+esc(next)+'</p>')+'</article>';
  }).join('')||'Choose at least one saved account to see quantities.';
  if($('sizes').innerHTML!==html)$('sizes').innerHTML=html;
+ const amounts=handoff?.accounts.map(row=>{
+  const current=displayedCaps.get(row.id);
+  return '<li>'+esc(row.name+': '+(!selected.has(row.id)?'not selected':current?.cap==null?'confirm saved drawdown':
+   usd(current.cap)+' max loss · '+usd(current.available)+' usable drawdown'))+'</li>';
+ }).join('')??'';
+ if($('compoundAmounts').innerHTML!==amounts)$('compoundAmounts').innerHTML=amounts;
  zones.forEach((z,i)=>{const text=inline[i].length?inline[i].join(''):(z.entry?'<small>Choose an account for size.</small>':'<small>Enter a price to see sizing here.</small>');
   const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;});
 }

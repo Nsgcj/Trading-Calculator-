@@ -111,6 +111,7 @@
 .compound-risk-details .hedge-fields { margin-top: 10px; }
 [data-inline-risk] { margin: 10px 0 0; }
 
+#zoneSendNotice:empty { display: none; }
 .compound-scenarios {
   display: grid;
   grid-column: 1 / -1;
