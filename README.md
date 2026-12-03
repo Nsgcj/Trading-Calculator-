@@ -181,3 +181,10 @@ headroom, account count and entry options. It labels a budget as an upper
 estimate while applicable limits are missing and keeps individual size and
 order checks separate. Guided SOP and Quick Size retain their current budget
 and prompt for the next missing input rather than waiting on the full form.
+
+**Zone Planner is the main SOP entry point.** It sizes one chart setup across
+saved account profiles and the Vest roster. Daily/4H trend and 30m/15m
+pullbacks are context for the same range. Each selected account gets its own
+single-entry size and split allocations, with an intraday stop outside main
+invalidation and any scalp stops inside the range. It retains the prior
+advanced planner at `/guide/zones/advanced.html` and does not trade.

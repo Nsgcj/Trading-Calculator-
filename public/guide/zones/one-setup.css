@@ -1,0 +1,26 @@
+.simple{max-width:720px}
+.simple-intro{padding:16px 0 12px}
+.simple-intro h1{margin:0;font-size:clamp(1.9rem,7vw,3rem);letter-spacing:-.04em}
+.simple-intro p{margin:5px 0;color:var(--g-muted)}
+.simple .guide-panel{margin-bottom:12px}
+.simple .guide-panel h2{font-size:1.35rem;margin:0 0 10px}
+.simple details{margin-top:12px;border-top:1px solid var(--g-line);padding-top:8px}
+.simple summary{cursor:pointer;font-weight:700;line-height:1.45;padding:4px 0}
+.simple details p,.simple small{color:var(--g-muted)}
+.simple-buttons{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px}
+.simple a{color:var(--g-accent)}
+.simple .guide-brand{color:var(--g-text)}
+.simple footer{padding:8px 0 24px;color:var(--g-muted);font-size:.9rem}
+.simple .zone-line,.simple .size-card{background:var(--g-card);border:1px solid var(--g-line);border-radius:9px;margin:8px 0;padding:10px;min-width:0;overflow-wrap:anywhere}
+.simple .zone-line p,.simple .size-card p{margin:6px 0}
+.simple .size-card h3{margin:0 0 6px}
+.simple .size-list{list-style:none;padding:0;margin:8px 0}
+.simple .size-list li{border-top:1px solid var(--g-line);padding:6px 0}
+.simple .size-list strong{color:var(--g-accent)}
+.simple #mixed{margin:8px 0}
+.simple #accounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin-bottom:8px}
+.simple #accounts .guide-check{grid-column:auto}
+.simple .notes{display:block;font-size:.85rem;margin-top:4px}
+.simple .remove{min-height:34px;padding:4px 8px}
+[hidden]{display:none!important}
+@media(max-width:465px){.simple .guide-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.simple .guide-field label{font-size:.8rem}.simple #accounts{grid-template-columns:1fr}}

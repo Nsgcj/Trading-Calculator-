@@ -172,3 +172,8 @@
     padding: 8px;
   }
 }
+
+.desk-nav .primary-planner-link{border-color:#2aa698;color:#8ce6d3;font-weight:750}
+.other-tools{position:relative;z-index:8}.other-tools summary{cursor:pointer;font-size:.84rem;color:var(--muted,#aab6c8);padding:6px 8px}
+.other-tools div{position:absolute;min-width:160px;right:0;display:grid;background:#131e31;border:1px solid #35435c;border-radius:9px;padding:5px;box-shadow:0 8px 15px #0008}
+@media(max-width:650px){.other-tools div{left:0;right:auto}}
