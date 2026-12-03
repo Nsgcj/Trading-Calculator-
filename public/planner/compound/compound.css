@@ -130,3 +130,6 @@
 #scenarioControls .copy-button, #sendToZones { min-height: 44px; }
 
 #batchDuplicates:empty { display: none; }
+
+#oddsForm .copy-button { margin-top: 10px; min-height: 44px; }
+#oddsResults .table-wrap { margin: 8px 0; }
