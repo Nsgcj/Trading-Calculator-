@@ -546,7 +546,12 @@ function onEdit(e){
  if(e.target.closest?.('#sizes,#accounts,#accountEditor,#setupJournal')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
 document.addEventListener('input',onEdit);
 document.addEventListener('change',onEdit);
-window.addEventListener('pageshow',render);
+window.addEventListener('pageshow',()=>{
+ const old=journal.find(row=>row.id===value('journalPicker'));
+ const dirty=old&&($('journalOutcome').value!==old.outcome||$('journalNotes').value!==old.notes);
+ if(!dirty){journal=readSetupJournal(storage);fillJournalPicker(old?.id);}
+ render();
+});
 window.addEventListener('storage',event=>{
  if(event.key?.startsWith(ENTRY_LOG_PREFIX)){
   paintJournalLogs(journal.find(row=>row.id===value('journalPicker')));
@@ -554,3 +559,11 @@ window.addEventListener('storage',event=>{
  }
 });
 syncAccounts();drawZones();drawContext();render();
+const reviewSetup=new URL(location.href).searchParams.get('reviewSetup');
+if(reviewSetup){
+ $('setupJournal').open=true;
+ if(journal.some(record=>record.id===reviewSetup)){
+  fillJournalPicker(reviewSetup);
+  $('loadJournalSetup').click();
+ }else $('journalStatus').textContent='This setup is not on this device. Sync or import it from Account & Sync first.';
+}

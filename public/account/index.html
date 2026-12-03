@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account &amp; Sync | Risk Desk</title><link rel="stylesheet" href="../guide/guide.css"><script type="module" src="../account-sync.mjs"></script></head>
+<body><main class="guide-shell"><header class="guide-bar"><a class="guide-brand" href="../">← Risk Desk</a><a href="../guide/review/">Trade Reviewer</a></header>
+<section class="guide-panel"><h1>Account &amp; Sync</h1><p>Use the same Risk Desk login on your phone and laptop. Sync copies saved accounts, compound sheets, chart setups, outcomes, and manual zone-entry logs. It never connects to a broker.</p>
+<div data-riskdesk-sync="account">
+<p id="accountMessage" role="status">Checking sign-in availability…</p>
+<form id="riskDeskLogin" hidden>
+<div class="guide-fields"><label class="guide-field">Email<input name="email" type="email" autocomplete="username" required></label><label class="guide-field">Password<input name="password" type="password" autocomplete="current-password" required></label></div>
+<button type="submit" class="guide-primary">Sign in</button> <button type="button" class="guide-secondary" id="recoverRiskDesk">Email a reset link</button>
+</form>
+<form id="riskDeskInvite" hidden><label class="guide-field">Set a password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><button type="submit" class="guide-primary">Accept invitation</button></form>
+<div id="riskDeskActions" hidden><button type="button" id="syncNow" class="guide-primary">Sync this browser</button> <button type="button" id="signOut" class="guide-secondary">Sign out</button>
+<p class="guide-notes">First sync uploads this browser’s saved Risk Desk records to this login. Use a private browser profile, not a shared device. Signing out does not erase your local records.</p>
+<div id="syncConflict" hidden><p role="alert" id="syncConflictText"></p><button type="button" data-sync-choice="device" class="guide-secondary">Keep this device’s conflicting edits</button> <button type="button" data-sync-choice="cloud" class="guide-secondary">Keep cloud edits that conflict</button></div>
+</div></div></section>
+<section class="guide-panel"><h2>Move or back up your records manually</h2><p>Export a backup from one device, then import it on the other. Keep the file private. Import never overwrites an existing record with conflicting edits.</p><button type="button" id="riskDeskExport" class="guide-secondary">Export backup</button>
+<label class="guide-field">Import backup<input type="file" id="riskDeskImport" accept="application/json,.json"></label><p id="backupMessage" role="status"></p></section></main></body></html>
