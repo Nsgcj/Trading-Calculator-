@@ -173,6 +173,33 @@
           <p id="scenarioNotice" class="hedge-help" role="status"></p>
           <p id="zoneSendNotice" class="hedge-help" role="status"></p>
           <p id="compoundStatus" class="status-message hedge-status" role="status">Choose your accounts and goal to start the plan.</p>
+          <details id="compoundOdds" class="compound-risk-details">
+            <summary>Compare goal odds by deadline</summary>
+            <p class="hedge-help">Hypothetical only. Replace the example win rate, winner size, and pace with your own assumptions. No orders are placed.</p>
+            <form id="oddsForm" novalidate>
+              <div class="hedge-fields">
+                <label class="field">Account<select id="oddsAccount"></select></label>
+                <label class="field">Win rate (%)<input id="oddsWin" type="number" min="0" max="100" step="any" value="50"></label>
+                <label class="field">Net winner in R<input id="oddsReward" type="number" min="0.01" max="100" step="any" value="1.5"></label>
+                <label class="field">Trades per week<input id="oddsPace" type="number" min="1" max="21" value="5"></label>
+                <label class="field">Minimum chance of staying active (%)<input id="oddsSurvival" type="number" min="0" max="100" step="any" value="90"></label>
+                <label class="field">Stop modeling at this remaining drawdown ($)<input id="oddsCutoff" type="number" min="0" step="any" value="0"></label>
+              </div>
+              <details class="compound-risk-details">
+                <summary>Optional: payout split, compounding or custom deadline</summary>
+                <div class="hedge-fields">
+                  <label class="field">Payout share (%)<input id="oddsSplit" type="number" min="1" max="100" step="any" value="100"></label>
+                  <label class="field">Keep after claim ($, optional)<input id="oddsReserve" type="number" min="0" step="any"></label>
+                  <label class="field">Risk through the model<select id="oddsStyle"><option value="fixed">Fixed starting dollar risk</option><option value="compound">Same % of remaining drawdown</option></select></label>
+                  <label class="field">Extra deadline (days, max 180)<input id="oddsCustom" type="number" min="1" max="180"></label>
+                </div>
+                <p class="hedge-help">At 100% with no reserve, the goal is booked trading profit. For a modeled claim, the goal is the amount you want to receive; booked P&amp;L should only include profits still in the account. The model subtracts the gross claim and checks what drawdown is left, but does not check eligibility.</p>
+              </details>
+              <button class="copy-button" type="submit">Run hypothetical comparison</button>
+            </form>
+            <p id="oddsNotice" class="hedge-help" role="status"></p>
+            <div id="oddsResults"></div>
+          </details>
           <div id="compoundResults" class="hedge-results" hidden></div>
         </section>
       </div>
