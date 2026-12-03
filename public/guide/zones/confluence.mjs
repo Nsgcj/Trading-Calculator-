@@ -1,8 +1,10 @@
 // Planning weights and caps are transparent heuristics, not an estimated trading edge.
 export const timeframes=[
   ['monthly','Monthly',6],['weekly','Weekly',5],['daily','Daily',4],
-  ['4h','4 hour',4],['1h','1 hour',3],['30m','30 minute',2],['15m','15 minute',1],['5m','5 minute',1],
+  ['4h','4 hour',4],['2h','2 hour',3.5],['1h','1 hour',3],['30m','30 minute',2],['15m','15 minute',1],['5m','5 minute',1],
 ];
+export const timeframeRole = id => ['monthly','weekly','daily','4h','2h'].includes(id)
+  ? 'Higher timeframe' : ['1h','30m','15m'].includes(id) ? 'Intraday' : id==='5m'?'Scalp context':'';
 const positive = value => Number.isFinite(value) && value > 0;
 export const lowerFrames = main => {
   const i = timeframes.findIndex(([id])=>id===main);

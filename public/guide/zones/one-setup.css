@@ -39,3 +39,7 @@
 .context-row { margin-block: 6px; }
 .context-row .guide-fields { margin-block: 8px; }
 #confluenceBudgets { padding: 0 10px; border-inline-start: 2px solid var(--teal); }
+
+#setupJournal { margin-top: 12px; }
+#journalOutcomeFields { margin-top: 10px; }
+#journalNotes { width: 100%; min-height: 64px; resize: vertical; }

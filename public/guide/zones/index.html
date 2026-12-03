@@ -42,12 +42,12 @@
 </div>
 <p id="setupMap" role="status"></p>
 <details id="lowerContext">
-<summary>Add lower-timeframe context</summary>
-<p class="notes">Record the structure you see. A lower-timeframe retracement does not change the main setup’s direction.</p>
+<summary>Add timeframe context</summary>
+<p class="notes">Record the structure you see. A 4H or 2H setup can oppose the Daily and still be a higher-timeframe setup. It does not change the main setup’s direction.</p>
 <div id="contextRows"></div>
 <details>
 <summary>How the planner weighs context</summary>
-<p class="notes">A confirmed 4H observation counts 4, 1H counts 3, 30m counts 2, and 15m/5m count 1 each. Forming structure counts half. A mapped opposing alternative is a separate plan, not a simultaneous trade. These are planning rules, not statistical confidence.</p>
+<p class="notes">A confirmed 4H observation counts 4, 2H counts 3.5, 1H counts 3, 30m counts 2, and 15m/5m count 1 each. Forming structure counts half. A mapped opposing alternative is a separate plan, not a simultaneous trade. These are planning rules, not statistical confidence.</p>
 </details>
 </details>
 <p id="confluenceStatus" class="notes" role="status" hidden></p>
@@ -56,6 +56,24 @@
 <div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add level</button></div>
 <details><summary>Optional chart references: previous highs and lows</summary><div id="referenceFields" class="guide-fields"></div><small>For chart context only. Enter your actual entry prices below the setup; the planner won’t guess your Fib orientation.</small></details>
 <details><summary>Adjust stop buffer</summary><div class="guide-field"><label for="buffer">Intraday buffer (ticks beyond invalidation)</label><input type="number" id="buffer" value="2" min="1" max="100"><small>Default is a two-tick planning suggestion, not protection against a wick. Scalp preview uses one tick beyond the local level. Both round away from invalidation.</small></div><div class="guide-field"><label for="wick">Observed wick extreme beyond invalidation (optional)</label><input id="wick" type="number" min="0" step="any" inputmode="decimal"><small>If supplied, the intraday buffer starts past that wick instead.</small></div></details>
+<div class="simple-buttons"><button id="saveJournalSetup" type="button" class="guide-primary">Save setup</button></div>
+<details id="setupJournal">
+<summary>Review saved setups</summary>
+<p class="notes">Save the chart map in this browser, then reopen it to review the outcome. Risk budgets, account limits and balances are not saved here.</p>
+<div class="guide-fields">
+<div class="guide-field"><label for="journalName">Setup name</label><input id="journalName" maxlength="90" placeholder="e.g. MES Daily short / 4H retracement"></div>
+<div class="guide-field"><label for="journalPicker">Saved setups</label><select id="journalPicker"><option value="">Choose a saved setup</option></select></div>
+</div>
+<div class="simple-buttons"><button id="loadJournalSetup" type="button" class="guide-secondary" disabled>Load chart map</button></div>
+<div id="journalOutcomeFields" hidden>
+<div class="guide-fields">
+<div class="guide-field"><label for="journalOutcome">Outcome</label><select id="journalOutcome"><option value="open">Open / not reviewed</option><option value="played-out">Played out</option><option value="invalidated">Invalidated</option></select></div>
+<div class="guide-field"><label for="journalNotes">What happened?</label><textarea id="journalNotes" rows="2" maxlength="1000"></textarea></div>
+</div>
+<button id="saveJournalOutcome" type="button" class="guide-secondary">Save outcome</button>
+</div>
+<p id="journalStatus" role="status" class="notes"></p>
+</details>
 </section>
 <section class="guide-panel" aria-labelledby="accountTitle">
 <h2 id="accountTitle">3. Sizes by account</h2>
