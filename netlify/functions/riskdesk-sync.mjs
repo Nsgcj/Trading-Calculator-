@@ -1,3 +1,4 @@
+import { proxyRiskDeskSync } from '../lib/riskdesk-sync-worker-proxy.mjs';
 import { createRiskDeskSyncHandler, postgresRepository } from '../lib/riskdesk-sync.mjs';
 
 // Netlify documents URL as the production site's canonical address at function runtime.
@@ -28,9 +29,16 @@ async function openRepository() {
   return repositoryPromise;
 }
 
-export default createRiskDeskSyncHandler({
+const directHandler = createRiskDeskSyncHandler({
   enabled: () => process.env.RISKDESK_SYNC_ENABLED === 'true' && !!process.env.RISKDESK_SYNC_DATABASE_URL,
   origin: productionOrigin,
   getUser: async () => (await import('@netlify/identity')).getUser(),
   openRepository
 });
+
+export default (request) => {
+  const worker = process.env.RISKDESK_SYNC_WORKER_URL;
+  return worker && process.env.RISKDESK_SYNC_ENABLED === 'true'
+    ? proxyRiskDeskSync(request, worker, productionOrigin())
+    : directHandler(request);
+};
