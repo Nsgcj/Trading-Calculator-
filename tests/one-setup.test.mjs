@@ -45,3 +45,23 @@ test('an observed sweep can extend but never tighten the intraday stop',()=>{
  assert.equal(r.rows[0].scalpStop,7398.75);
  assert.match(planAccount({...setup,account:vest,instrument:es,wick:7381}).next,/loss side/);
 });
+
+test('BOS anchor brackets the range but never creates an order',()=>{
+ const setup={account:vest,instrument:es,anchor:7322.25,invalidation:7674.5,tradeRisk:3};
+ const empty=planAccount({...setup,zones:[]});
+ assert.equal(empty.side,'short');assert.equal(empty.stop,7675);assert.deepEqual(empty.rows,[]);
+ assert.equal(empty.cap,3);
+ const r=planAccount({...setup,zones:[{entry:7400},{entry:7500},{entry:7320}]});
+ assert.equal(r.rows.length,3);
+ assert.equal(r.rows[0].price,7400);
+ assert.ok(r.rows[1].intraday.quantity>r.rows[0].intraday.quantity);
+ assert.ok(r.rows[1].single.quantity>r.rows[1].intraday.quantity);
+ assert.match(r.rows[2].next,/BOS-to-invalidation/);
+});
+test('manual dollar risk can tighten but cannot exceed intersecting account limits',()=>{
+ const args={account:vest,instrument:es,anchor:7322.25,invalidation:7674.5,zones:[{entry:7400},{entry:7500}]};
+ assert.equal(planAccount({...args,drawdownLimit:4,tradeRisk:7}).cap,4);
+ assert.equal(planAccount({...args,drawdownLimit:50,tradeRisk:50}).cap,10);
+ assert.equal(planAccount({...args,tradeRisk:0}).cap,0);
+ assert.equal(planAccount({...args,tradeRisk:''}).cap,3.33);
+});

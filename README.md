@@ -188,3 +188,11 @@ pullbacks are context for the same range. Each selected account gets its own
 single-entry size and split allocations, with an intraday stop outside main
 invalidation and any scalp stops inside the range. It retains the prior
 advanced planner at `/guide/zones/advanced.html` and does not trade.
+
+For the Fundamental one-setup planner, the **BOS return-to-origin** level is a
+reference, not an order. Executable Level 1, Level 2, etc. are separate prices
+within that range. Each row updates as typed; a cross-contract comparison
+is labeled illustrative until its quote basis is confirmed. Optional previous
+monthly, weekly, and daily highs/lows are chart references, not sizing inputs.
+Quick account overrides are saved locally to the planner only and cannot raise
+a saved account cap. A manual trade-dollar cap stays below available drawdown.

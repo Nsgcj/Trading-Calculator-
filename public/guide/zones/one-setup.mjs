@@ -27,16 +27,21 @@ export function bufferedStop(side,invalidation,tick,ticks){
  return pos(result)?result:null;
 }
 
-export function planAccount({account,instrument,entry,invalidation,zones=[],firstPullback={},attempts=3,buffer=2,wick,now,compatible=true}){
- const e=num(entry), inv=num(invalidation), n=num(attempts), t=num(buffer);
- const draw=getHeadroom(account),effective=getRiskBudget(account,1);
- const cap=Number.isFinite(effective)&&Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null;
- const count=zones.length+1;
- const base={drawdown:draw?.raw??null,available:effective,cap,perZone:cap===null?null:cents(cap/count),count};
- if(!draw)return {...base,next:'Update this account’s saved equity and failure floor.'};
- if(cap===null)return {...base,next:'Check the saved daily limit and number of ideas to cover.'};
+export function planAccount({account,instrument,entry,anchor,invalidation,zones=[],firstPullback={},attempts=3,drawdownLimit,tradeRisk,buffer=2,wick,now,compatible=true}){
+ const anchored=anchor!==undefined,e=num(anchored?anchor:entry),inv=num(invalidation),n=num(attempts),t=num(buffer);
+ const userDraw=num(drawdownLimit), userRisk=num(tradeRisk);
+ const manualDraw=String(drawdownLimit??'').trim()!=='',manualRisk=String(tradeRisk??'').trim()!=='';
+ const draw=getHeadroom(account), savedBudget=getRiskBudget(account,1);
+ const effective=Number.isFinite(savedBudget)?Math.min(savedBudget,manualDraw?userDraw:savedBudget):null;
+ const cap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
+  ?manualRisk?(Number.isFinite(userRisk)&&userRisk>=0?cents(Math.min(effective,userRisk)):null)
+   :Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null:null;
+ const count=zones.length+(anchored?0:1);
+ const base={drawdown:draw?.raw??null,available:effective,cap,perZone:cap===null||!count?null:cents(cap/count),count};
+ if(!draw)return {...base,next:'Set remaining drawdown for this account.'};
+ if(cap===null)return {...base,next:'Check drawdown, maximum risk per trade or the number of ideas to cover.'};
  if(cap===0)return {...base,next:'No trade: no idea budget remains.'};
- if(!pos(e)||!pos(inv)||e===inv)return {...base,next:!pos(e)?'Enter the main entry.':'Enter a different main invalidation price.'};
+ if(!pos(e)||!pos(inv)||e===inv)return {...base,next:!pos(e)?(anchored?'Enter the BOS return-to-origin level.':'Enter the main entry.'):'Enter a different main invalidation price.'};
  if(!instrument)return {...base,next:'Choose the executable instrument for this account.'};
  if(!compatible)return {...base,next:'Confirm the same price levels apply on this executable instrument.'};
  const side=e>inv?'long':'short', sign=side==='long'?1:-1;
@@ -59,16 +64,16 @@ export function planAccount({account,instrument,entry,invalidation,zones=[],firs
    riskFraction:1,usableDrawdownLimit:risk,slippageTicks:2,feePerUnit:Math.max(rateFee,Number.isFinite(savedFee)?savedFee:0),now});
  };
  const seen=new Set();
- const rows=[{...firstPullback,entry:e},...zones].map((z,i)=>{
+ const rows=(anchored?zones:[{...firstPullback,entry:e},...zones]).map((z,i)=>{
   const price=num(z.entry), local=num(z.local), tp=num(z.target);
   const onGrid=x=>Math.abs(Math.round(x/tick)-x/tick)<1e-7;
   if(!pos(price))return {next:'Enter the price of zone '+(i+1)+'.'};
   if(seen.has(price))return {price,next:'Use a distinct entry price for this zone.'};
   seen.add(price);
   if(!onGrid(price))return {price,next:'Price must align with this instrument’s tick.'};
-  if(i>0&&(!(sign*(e-price)>0)||!(sign*(price-inv)>0)))return {price,next:'Entry must be inside the main entry-to-invalidation range.'};
+  if((anchored||i>0)&&(sign*(e-price)<0||!(sign*(price-inv)>0)))return {price,next:anchored?'Entry must be within the BOS-to-invalidation range, excluding invalidation.':'Entry must be inside the main entry-to-invalidation range.'};
   const intraday=size(price,stop,true);
-  const single=i===0?size(price,stop,false):null;
+  const single=anchored||i===0?size(price,stop,false):null;
   let scalpStop=null,scalp=null,scalpNote=null;
   if(pos(local)){
    if(sign*(price-local)<=0||sign*(local-inv)<=0)scalpNote='Pullback invalidation must be between this entry and main invalidation.';
@@ -78,7 +83,7 @@ export function planAccount({account,instrument,entry,invalidation,zones=[],firs
     else scalp=size(price,scalpStop,true);
    }
   }
-  return {price,intraday,single,scalp,scalpStop,scalpNote,scalpSingle:i===0&&scalp?size(price,scalpStop,false):null,
+  return {price,intraday,single,scalp,scalpStop,scalpNote,scalpSingle:(anchored||i===0)&&scalp?size(price,scalpStop,false):null,
    target:scalp&&pos(tp)&&sign*(tp-price)>0&&onGrid(tp)?tp:null,
    targetNote:scalp&&pos(tp)&&(!(sign*(tp-price)>0)||!onGrid(tp))?'Pullback target is on the wrong side or not on tick.':null};
  });
