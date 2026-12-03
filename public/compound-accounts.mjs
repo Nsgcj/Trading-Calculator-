@@ -13,7 +13,8 @@ export function getCompoundProfiles(riskDesk, roster) {
     if (typeof account?.id !== 'string' || !account.id.trim() || typeof account.name !== 'string' || !account.name.trim()
       || demoIds.has(account.id) || account.stage === 'contest' || account.contestId) continue;
     const room = getHeadroom(account)?.usable ?? null;
-    const profile = { id: account.id, name: account.name, room };
+    const equity = account.equity == null || String(account.equity).trim() === '' ? null : Number(account.equity);
+    const profile = { id: account.id, name: account.name, room, equity: Number.isFinite(equity) ? equity : null };
     if (account.platform === 'vest') {
       if (isTrackedVestAccount(account) && roster?.plans?.[account.id]?.inactive !== true) profiles.vest.push(profile);
     } else if (typeof account.platform === 'string' && account.platform && (!presetIds.has(account.id) || room !== null)) {

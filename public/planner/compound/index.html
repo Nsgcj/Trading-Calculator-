@@ -22,7 +22,7 @@
       </a>
       <nav class="desk-nav" aria-label="Main navigation">
         <a href="../../">Risk Calculator</a>
-        <a href="../">Trade Planner</a>
+        <a href="../../guide/zones/">Zone Planner</a>
         <a href="../vest/">Vest Accounts</a>
         <a href="./" aria-current="page">Compound Calculator</a>
       </nav>
@@ -31,8 +31,16 @@
     <main class="hedge-page compound-page">
       <div class="hedge-heading">
         <h1>Compound Calculator</h1>
-        <p>Plan closed-profit milestones from the loss room you have today. Compare a shared Vest goal or track individual account goals using one strategy’s assumptions.</p>
+        <p>See your dollar risk and profit milestones without entering trade history. Save separate sheets for any mix of accounts.</p>
       </div>
+
+      <section class="panel compound-sheets" aria-label="Saved compound sheets">
+        <label class="field">Saved sheets<select id="sheetPicker"></select></label>
+        <label class="field">Sheet name<input id="sheetName" maxlength="70" placeholder="My compound sheet"></label>
+        <button id="sheetNew" class="link-button" type="button">+ New sheet</button>
+        <button id="sheetRemove" class="link-button compound-remove" type="button">Delete sheet</button>
+        <p id="sheetStatus" class="hedge-help" role="status">Sheets save in this browser, not across devices.</p>
+      </section>
 
       <div class="hedge-layout compound-layout">
         <form id="compoundForm" class="panel hedge-form" aria-label="Compounding plan inputs" novalidate>
@@ -41,8 +49,8 @@
             <div class="field compound-mode-field">
               <label for="compoundMode">Plan type</label>
               <select id="compoundMode">
-                <option value="vest">Combined Vest goal</option>
                 <option value="individual">Individual account goals</option>
+                <option value="vest">Combined Vest goal (advanced)</option>
               </select>
             </div>
 
@@ -84,16 +92,16 @@
 
             <div id="compoundIndividualFields" hidden>
               <div id="compoundIndividualRows" class="compound-profile-list"></div>
-              <button id="compoundAddIndividual" type="button" class="link-button compound-add">+ Add individual plan</button>
+              <button id="compoundAddIndividual" type="button" class="link-button compound-add">+ Add account</button>
             </div>
 
             <p class="hedge-help" id="compoundRoomHelp">Use closed equity minus the current failure floor and reserve. Apply the day’s loss limit separately when sizing a trade.</p>
-            <p class="hedge-help" id="compoundEarnedHelp">Booked gains reduce the remaining profit goal and booked losses raise it. Today’s loss room already reflects any retained gains.</p>
-            <p class="hedge-help" id="compoundMinimumHelp">Use the modeled loss at the stop for the smallest order you can place, including execution costs.</p>
+            <p class="hedge-help" id="compoundEarnedHelp">Use only closed profits or losses since starting this goal, not the whole account balance. Leave blank to start at $0.</p>
+            <p class="hedge-help" id="compoundMinimumHelp">Optional: enter the loss at your stop for the smallest order size, including costs.</p>
           </fieldset>
 
-          <fieldset>
-            <legend>Shared strategy assumptions</legend>
+          <fieldset id="compoundVestAssumptions" hidden>
+            <legend>Combined Vest assumptions</legend>
             <p class="hedge-help compound-assumptions-note">Use one strategy’s results to compare separate plans. Count a trade idea repeated across accounts once in the sample.</p>
             <div class="hedge-fields">
               <div class="field">
@@ -132,7 +140,19 @@
             <p class="hedge-help">The model holds the floor and reserve fixed and compounds gains kept in the account. Recalculate if the floor moves or you take a payout.</p>
           </fieldset>
 
-          <button type="submit" class="copy-button hedge-submit">Calculate milestones</button>
+          <details id="compoundSingleGuard" class="compound-risk-details">
+            <summary>Loss-streak settings</summary>
+            <div class="hedge-fields">
+              <label class="field">Consecutive losses to model
+                <input id="sheetLosses" type="number" min="1" step="1" value="5" inputmode="numeric">
+              </label>
+              <label class="field">Drawdown to keep after the streak (%)
+                <input id="sheetKeep" type="number" min="0" max="100" step="any" value="50" inputmode="decimal">
+              </label>
+            </div>
+            <p class="hedge-help">Tests the same starting dollar loss on every trade in the streak. The cap applies to all entries on one trade idea together.</p>
+          </details>
+          <button type="submit" class="copy-button hedge-submit">View compound sheet</button>
         </form>
 
         <section class="panel hedge-output compound-output" aria-labelledby="compoundResultsTitle">
@@ -150,7 +170,7 @@
           </div>
           <div class="hedge-fields">
             <label class="field compound-field">
-              <span class="compound-field-caption">Account profile</span>
+              <span class="compound-field-caption">Use a saved account (optional)</span>
               <select data-field="profile"></select>
             </label>
             <label class="field compound-field">
@@ -158,22 +178,44 @@
               <input data-field="name" type="text" maxlength="70" placeholder="e.g. Personal account" required>
             </label>
             <label class="field compound-field">
-              <span class="compound-field-caption">Current usable drawdown <span>USD</span></span>
+              <span class="compound-field-caption">Current account equity <span>USD</span></span>
+              <input data-field="equity" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 500">
+            </label>
+            <label class="field compound-field">
+              <span class="compound-field-caption">Remaining drawdown <span>USD</span></span>
               <input data-field="room" type="number" min="0" step="any" inputmode="decimal" aria-describedby="compoundRoomHelp" required>
             </label>
             <label class="field compound-field">
               <span class="compound-field-caption">Closed-profit goal <span>USD</span></span>
-              <input data-field="target" type="number" min="0" step="any" value="1000" inputmode="decimal" required>
+              <input data-field="target" type="number" min="0" step="any" inputmode="decimal" required>
             </label>
             <label class="field compound-field">
-              <span class="compound-field-caption">Closed P&amp;L toward goal <span>USD</span></span>
-              <input data-field="earned" type="number" step="any" value="0" inputmode="decimal" aria-describedby="compoundEarnedHelp">
+              <span class="compound-field-caption">Risk entered as</span>
+              <select data-field="basis">
+                <option value="equity">% of account equity</option>
+                <option value="room">% of remaining drawdown</option>
+                <option value="dollars">Dollar amount</option>
+              </select>
             </label>
             <label class="field compound-field">
-              <span class="compound-field-caption">Smallest modeled loss <span>USD · optional</span></span>
-              <input data-field="minimum" type="number" min="0" step="any" inputmode="decimal" aria-describedby="compoundMinimumHelp">
+              <span class="compound-field-caption" data-risk-label>Risk per trade (%)</span>
+              <input data-field="risk" type="number" min="0" step="any" inputmode="decimal">
             </label>
           </div>
+          <p data-inline-risk class="hedge-callout"></p>
+          <details class="compound-risk-details">
+            <summary>Optional: closed P&amp;L and minimum order</summary>
+            <div class="hedge-fields">
+              <label class="field compound-field">
+                <span class="compound-field-caption">Closed P&amp;L toward goal <span>USD</span></span>
+                <input data-field="earned" type="number" step="any" inputmode="decimal" aria-describedby="compoundEarnedHelp">
+              </label>
+              <label class="field compound-field">
+                <span class="compound-field-caption">Loss at stop for smallest order <span>USD</span></span>
+                <input data-field="minimum" type="number" min="0" step="any" inputmode="decimal" aria-describedby="compoundMinimumHelp">
+              </label>
+            </div>
+          </details>
         </section>
       </template>
     </main>

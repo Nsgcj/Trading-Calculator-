@@ -16,9 +16,9 @@ test('Compound shows active Vest snapshots and keeps zero room distinct from mis
   };
   const profiles = getCompoundProfiles(riskDesk, roster);
   assert.deepEqual(profiles.vest, [
-    { id: active.id, name: active.name, room: 25 },
-    { id: depleted.id, name: depleted.name, room: 0 },
-    { id: rosterOnly.id, name: rosterOnly.name, room: null },
+    { id: active.id, name: active.name, room: 25, equity: 520 },
+    { id: depleted.id, name: depleted.name, room: 0, equity: 495 },
+    { id: rosterOnly.id, name: rosterOnly.name, room: null, equity: null },
   ]);
   assert.deepEqual(profiles.individual, []);
 });
@@ -31,9 +31,9 @@ test('Compound exposes entered non-Vest profiles individually without including 
   assert.deepEqual(getCompoundProfiles(riskDesk, {}), {
     vest: [],
     individual: [
-      { id: readyPreset.id, name: readyPreset.name, room: 1100 },
-      { id: unfinished.id, name: unfinished.name, room: null },
-      { id: other.id, name: other.name, room: 50 },
+      { id: readyPreset.id, name: readyPreset.name, room: 1100, equity: 50000 },
+      { id: unfinished.id, name: unfinished.name, room: null, equity: 80000 },
+      { id: other.id, name: other.name, room: 50, equity: 1000 },
     ],
   });
 });
@@ -46,7 +46,7 @@ test('Compound reads a roster independently of missing or corrupt calculator sto
     },
   };
   assert.deepEqual(readCompoundProfiles(storage), {
-    vest: [{ id: account.id, name: account.name, room: null }],
+    vest: [{ id: account.id, name: account.name, room: null, equity: null }],
     individual: [],
   });
   assert.deepEqual(readCompoundProfiles({ getItem() { throw new Error('denied'); } }), { vest: [], individual: [] });
