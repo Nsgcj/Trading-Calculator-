@@ -197,3 +197,11 @@ is labeled illustrative until its quote basis is confirmed. Optional previous
 monthly, weekly, and daily highs/lows are chart references, not sizing inputs.
 Quick account overrides are saved locally to the planner only and cannot raise
 a saved account cap. A manual trade-dollar cap stays below available drawdown.
+
+### Account sync and Trade Reviewer
+
+Open **Trade Reviewer** to browse older and current Zone Planner ideas, distinguish logged entries from setup outcomes, update notes/outcomes, and reopen the same chart map. The reviewer works without signing in.
+
+**Account & Sync** lets invited users use the same Risk Desk records on both devices. After sign-in, choose **Sync this browser** on each device. Bring records over from any browser where you already saved them; sync does not clear local storage or mix records from other sign-ins. If both devices changed the same field, export a backup before choosing between conflicting edits. Risk Desk editors may prompt you to return to **Account & Sync** to apply updates rather than replace the chart or account state while it is open. Private JSON backup export/import works without a hosted account.
+
+Hosted sync is disabled until private PostgreSQL and invite-only Netlify Identity are configured; see [deployment steps](db/README.md). Deploy previews cannot read or write the production sync database. Run `npm ci && npm run build:client` before serving the application locally; Netlify and CI build the client bundle automatically.

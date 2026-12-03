@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1320">
+<title>Trade Reviewer | Risk Desk</title>
+<link rel="stylesheet" href="../guide.css">
+<link rel="stylesheet" href="./review.css">
+<script type="module" src="./review.mjs"></script>
+<script type="module" src="../../account-sync.mjs"></script>
+</head>
+<body>
+<main class="guide-shell trade-review">
+<header class="guide-bar"><a class="guide-brand" href="../../">← Risk Desk</a><a class="guide-local" href="../zones/">Zone Planner</a></header>
+<div class="review-intro">
+<h1>Trade Reviewer</h1>
+<p>Review saved chart setups and record what happened. A setup can play out without you taking a trade. Entry counts only include entries you logged in the Zone Planner.</p>
+</div>
+<div data-riskdesk-sync="review"></div>
+<div class="review-layout">
+<section class="guide-panel" aria-labelledby="savedHeading">
+<h2 id="savedHeading">Saved setups</h2>
+<div class="review-filters">
+<label class="guide-field">Find a setup<input id="reviewSearch" type="search" placeholder="Name, chart or timeframe"></label>
+<label class="guide-field">Outcome filter<select id="reviewFilter"><option value="">All outcomes</option><option value="open">Open</option><option value="played-out">Played out</option><option value="invalidated">Invalidated</option></select></label>
+</div>
+<p id="reviewEmpty" class="review-muted"></p>
+<ul id="reviewList" class="review-list"></ul>
+</section>
+<section id="reviewDetail" class="guide-panel" aria-labelledby="reviewTitle" hidden>
+<h2 id="reviewTitle" tabindex="-1"></h2>
+<p id="reviewMeta" class="review-muted"></p>
+<a id="reviewMapLink" class="guide-secondary review-link" href="../zones/">Open saved chart map</a>
+<section class="review-entries" aria-labelledby="reviewEntriesTitle">
+<h3 id="reviewEntriesTitle">Entries logged <span id="reviewEntryTotal" class="review-outcome"></span></h3>
+<p class="review-muted">These are manual logs, not broker fills or proof of a win or loss.</p>
+<ul id="reviewEntryList" class="review-entry-list"></ul>
+</section>
+<form id="reviewForm">
+<label class="guide-field">Setup outcome<select id="reviewOutcome"><option value="open">Open</option><option value="played-out">Played out</option><option value="invalidated">Invalidated</option></select></label>
+<label class="guide-field">Review notes<textarea id="reviewNotes" maxlength="4000" rows="5" placeholder="What happened? Would you plan it differently next time?"></textarea></label>
+<button class="guide-primary" id="reviewSave" type="submit">Save outcome and notes</button>
+<p id="reviewStatus" class="review-muted" role="status"></p>
+</form>
+</section>
+</div>
+<footer><a href="../zones/">Zone Planner</a> · <a href="../">Full SOP Guide</a></footer>
+</main>
+</body>
+</html>

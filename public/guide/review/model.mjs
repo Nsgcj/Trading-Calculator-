@@ -1,0 +1,33 @@
+import {readZoneEntries,savedZoneId,zoneEntryKey} from '../zones/entry-log.mjs';
+
+export const outcomeLabels={open:'Open','played-out':'Played out',invalidated:'Invalidated'};
+
+export function entriesForSetup(record,storage){
+ const seen=new Set();
+ const levels=record.plan.zones.flatMap((zone,index)=>{
+  const key=zoneEntryKey(record.plan.chart,savedZoneId(record,index),zone.entry);
+  if(!key||seen.has(key))return [];
+  seen.add(key);
+  const entries=readZoneEntries(storage,key);
+  return [{number:index+1,price:zone.entry,count:entries.length}];
+ });
+ return {levels,total:levels.reduce((sum,row)=>sum+row.count,0)};
+}
+
+export function matchingSetups(records,query,outcome,chartLabel){
+ const words=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ return records.filter(record=>{
+  if(outcome&&record.outcome!==outcome)return false;
+  const searchable=[record.name,record.plan.chart,chartLabel(record.plan.chart),record.plan.mainTimeframe].join(' ').toLowerCase();
+  return words.every(word=>searchable.includes(word));
+ });
+}
+
+export function reviewEdits(record,draft){
+ const edited={};
+ for(const field of ['outcome','notes']){
+  if(draft[field]!==draft.base[field]&&draft[field]!==record[field])edited[field]=draft[field];
+ }
+ const conflicts=Object.keys(edited).filter(field=>record[field]!==draft.base[field]);
+ return {edited,conflicts};
+}
