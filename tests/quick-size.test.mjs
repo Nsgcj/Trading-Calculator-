@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_ACCOUNTS, DEFAULT_INSTRUMENTS } from '../public/engine.mjs';
 import { DEFAULT_CONTEST_ACCOUNT } from '../public/contests.mjs';
-import { buildQuickSizeGrid } from '../public/quick-size.mjs';
+import { buildQuickSizeGrid, sizeQuickDollars } from '../public/quick-size.mjs';
 
 const mnq = DEFAULT_INSTRUMENTS.find(spec => spec.id === 'f-mnq');
 const account = { ...DEFAULT_ACCOUNTS.find(profile => profile.id === 'mff'), reserve: 100, verified: true, noDailyLimit: true };
@@ -109,4 +109,38 @@ test('quick sizing stays above the failure floor at a custom 100% risk setting',
   assert.equal(smaller.quantity, 1);
   assert.equal(smaller.postStopEquity, 90);
   assert.match(larger.errors[0], /smallest order would reach the account floor/);
+});
+
+const vestAccount = { platform: 'vest', equity: 500, floor: 490, reserve: 0, verified: true, noDailyLimit: true };
+const vestExample = { ...DEFAULT_INSTRUMENTS.find(spec => spec.id === 'vest-es'), verified: true,
+  quantityStep: 0.0001, minQuantity: 0.0001 };
+const dollarsInput = { account: vestAccount, instrument: vestExample, dollars: 1, riskFraction: 0.2,
+  stopUnit: 'points', stopDistance: 20.5, spreadTicks: 1, slippageTicks: 1, feePerUnit: 0.05 };
+
+test('direct dollar sizing models costs and rounds down to the Vest order increment', () => {
+  const result = sizeQuickDollars(dollarsInput);
+  assert.equal(result.budget, 1);
+  assert.equal(result.quantity, 0.0475);
+  assert.ok(result.risk <= 1 && (result.quantity + vestExample.quantityStep) * result.perUnitLoss > 1);
+});
+
+test('direct dollar sizing never bypasses risk mode, daily loss, drawdown or minimum size', () => {
+  const input = { ...dollarsInput, dollars: 3 };
+  assert.equal(sizeQuickDollars(input).budget, 2);
+  assert.equal(sizeQuickDollars({ ...input, account: { ...vestAccount, noDailyLimit: false, dailyRemaining: 0.75 } }).budget, 0.75);
+  assert.equal(sizeQuickDollars({ ...input, account: { ...vestAccount, reserve: 9 } }).budget, 0.2);
+  const minimum = sizeQuickDollars({ ...input, dollars: 0.1, instrument: { ...vestExample, minQuantity: 0.01 } });
+  assert.equal(minimum.status, 'BLOCKED');
+  assert.ok(minimum.minimumUnitRisk > 0.1);
+  assert.equal(sizeQuickDollars({ ...input, dollars: '' }).status, 'BLOCKED');
+});
+
+test('direct dollar sizing retains native lots, venue minimum value and illustrative spec warnings', () => {
+  const fx = DEFAULT_INSTRUMENTS.find(spec => spec.id === 'fx-eur');
+  const result = sizeQuickDollars({ ...setup, instrument: fx, account: { ...account, platform: 'custom' }, dollars: 5,
+    stopUnit: 'pips', stopDistance: 15 });
+  assert.equal(result.quantity, 0.03);
+  const spec = { ...vestExample, verified: false, minNotionalQuote: 10 };
+  assert.equal(sizeQuickDollars({ ...dollarsInput, instrument: spec }).status, 'BLOCKED');
+  assert.equal(sizeQuickDollars({ ...dollarsInput, instrument: spec, entry: 7401 }).status, 'VERIFY');
 });

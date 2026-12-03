@@ -333,3 +333,6 @@
     min-width: 115px;
   }
 }
+
+.quick-size [hidden] { display: none !important; }
+.quick-switch { margin-top: 12px; }

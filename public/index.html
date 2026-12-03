@@ -21,24 +21,29 @@
 
     <main>
       <div class="hero">
-        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick Size <span aria-hidden="true">↓</span></a></div>
+        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick $ to Size <span aria-hidden="true">↓</span></a></div>
         <div class="hero-guide"><span>01 / THE OPERATING RULE</span><p>Define the structural stop → calculate your permitted loss → round quantity <b>down</b> to the platform's unit step.</p><small>If the minimum order is too large, the correct position is <b>NO TRADE</b>.</small></div>
       </div>
 
       <details id="quick-size" class="panel quick-size">
         <summary class="quick-heading">
-          <h2>Quick Size</h2>
+          <h2>Quick $ to Size</h2>
         </summary>
         <div class="quick-content">
           <div class="quick-controls">
             <div class="field"><label for="quickAccount">Account profile</label><select id="quickAccount"></select></div>
             <div class="field"><label for="quickInstrument">Instrument</label><select id="quickInstrument"></select></div>
             <div class="field"><label for="quickRiskMode">Risk mode</label><select id="quickRiskMode"></select></div>
-            <div class="field"><label for="quickBasis">Compare allowances by</label><select id="quickBasis" aria-describedby="quickBasisHelp"><option value="drawdown">Remaining drawdown</option><option value="capital">Percentage of equity</option></select><small class="quick-help" id="quickBasisHelp">Usable drawdown caps each allowance before risk mode.</small></div>
             <div class="field"><label for="quickStopUnit">Stop unit</label><select id="quickStopUnit"><option value="points">Points</option><option value="ticks">Ticks</option><option value="pips">Pips</option></select></div>
-            <div class="field"><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
+            <div class="field" data-quick-single><label for="quickDollars">Max loss at stop <span>USD</span></label><input id="quickDollars" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 1.00" aria-describedby="quickDollarHelp" /><small class="quick-help" id="quickDollarHelp">Risk dollars, not margin or order value.</small></div>
+            <div class="field" data-quick-single><label for="quickDistance">Stop distance</label><input id="quickDistance" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" /></div>
+            <div class="field" data-quick-grid hidden><label for="quickBasis">Compare allowances by</label><select id="quickBasis" aria-describedby="quickBasisHelp"><option value="drawdown">Remaining drawdown</option><option value="capital">Percentage of equity</option></select><small class="quick-help" id="quickBasisHelp">Usable drawdown caps each allowance before risk mode.</small></div>
+            <div class="field" data-quick-grid hidden><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
             <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
           </div>
+          <div id="quickDollarResult" class="quick-selection" aria-live="polite"></div>
+          <button id="quickView" type="button" class="quick-copy quick-switch" aria-pressed="false">Compare sizes across stops</button>
+          <div id="quickGridView" hidden>
           <p id="quickEarly" class="quick-status"></p>
           <p id="quickStatus" class="quick-status" role="status"></p>
           <div id="quickGrid" class="quick-grid" role="region" aria-label="Position sizes by stop distance" tabindex="0"></div>
@@ -51,6 +56,7 @@
             </div>
             <p class="quick-help">Usable drawdown is the room above the failure floor after reserve. Scenario rows use the selected account’s daily loss and quantity limits.</p>
           </details>
+          </div>
         </div>
       </details>
 
