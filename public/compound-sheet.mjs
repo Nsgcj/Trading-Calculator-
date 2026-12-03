@@ -14,7 +14,7 @@ export function computeSheet({ equity, room, goal, earned = 0, basis, amount, lo
     const base = basis === 'equity' ? equityAtStep : roomAtStep;
     const requested = hasRisk && (basis === 'dollars' || valid(base) && base >= 0)
       ? basis === 'dollars' ? amount : base * (amount / 100) : null;
-    const ceiling = guard && valid(roomAtStep) && roomAtStep >= 0 ? roomAtStep * (1 - keep / 100) / losses : null;
+    const ceiling = guard && valid(roomAtStep) && roomAtStep >= 0 ? roomAtStep * ((100 - keep) / 100) / losses : null;
     if (requested === null || ceiling === null) return { requested, ceiling, risk: null };
     // If no reserve is requested, stay at least a cent above the floor even after the full streak.
     const floorCap = Math.max(0, (roomAtStep - 0.01) / losses);
@@ -37,4 +37,21 @@ export function computeSheet({ equity, room, goal, earned = 0, basis, amount, lo
     riskPctEquity: starting.risk !== null && positive(equity) ? starting.risk / equity : null,
     riskPctRoom: starting.risk !== null && room > 0 ? starting.risk / room : null,
   };
+}
+
+// Illustrative stress scenarios, not a prediction of the best risk for a firm or strategy.
+const scenarioTiers = [
+  ['Low', [85, 80, 75]],
+  ['Normal', [65, 50, 40]],
+  ['High', [30, 20, 10]],
+];
+export function compoundPresets(losses = 5) {
+  if (!Number.isSafeInteger(losses) || losses < 5) return [];
+  return scenarioTiers.flatMap(([tier, reserves]) => reserves.map((keep, i) => ({
+    label: `${tier} ${i + 1}`,
+    keep,
+    // Round the percentage up infinitesimally when needed; computeSheet's reserve cap
+    // still governs the actual, cent-denominated dollar result.
+    riskPercent: Math.ceil(((100 - keep) / losses) * 1e8) / 1e8,
+  })));
 }

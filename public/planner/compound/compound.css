@@ -110,3 +110,14 @@
 .compound-sheets button { min-height: 44px; justify-self: start; }
 .compound-risk-details .hedge-fields { margin-top: 10px; }
 [data-inline-risk] { margin: 10px 0 0; }
+
+.compound-scenarios {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: 6px;
+  border-top: 1px solid #304557;
+  padding-top: 10px;
+}
+.compound-scenarios[hidden] { display: none; }
+#scenarioNotice:empty { display: none; }
