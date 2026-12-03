@@ -122,3 +122,9 @@
 }
 .compound-scenarios[hidden] { display: none; }
 #scenarioNotice:empty { display: none; }
+
+.compound-mode-field .field { margin-top: 8px; }
+.compound-result-actions { display: grid; gap: 8px; margin-bottom: 10px; }
+.compound-result-actions .field { margin: 0; }
+#resultPickerField[hidden], #sendToZones[hidden], #viewVestPlan[hidden] { display: none; }
+#scenarioControls .copy-button, #sendToZones { min-height: 44px; }

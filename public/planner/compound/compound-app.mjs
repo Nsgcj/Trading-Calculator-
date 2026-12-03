@@ -14,6 +14,7 @@ const source = field('vestSource');
 const legacyKey = 'chicken-man-compound-v1';
 const storageKey = 'chicken-man-compound-sheets-v2';
 const sheetPicker = field('sheetPicker');
+const resultPicker = field('resultPicker');
 const sheetName = field('sheetName');
 
 const profiles = readCompoundProfiles();
@@ -248,7 +249,12 @@ function individualPlans() {
     const duplicate = profile && usedProfiles.has(profile);
     if (duplicate) note = 'This saved account is already on this sheet.';
     else if (report.risk === null) {
-      if (!(Number.isFinite(room) && room >= 0)) note = 'Enter remaining drawdown to calculate the risk cap.';
+      const custom = row.querySelector('[data-manual-risk]').open;
+      if (!custom && amount === undefined) {
+        note = !(room > 0) ? 'Start with remaining drawdown.'
+          : !(goal > 0) ? 'Next, enter your profit goal.' : 'Ready to generate. No risk percentage needed.';
+      }
+      else if (!(Number.isFinite(room) && room >= 0)) note = 'Enter remaining drawdown to calculate the risk cap.';
       else if (basis === 'equity' && !(equity > 0)) note = 'Enter account equity to turn your percentage into dollars.';
       else if (report.requested === null) note = basis === 'dollars' ? 'Enter a dollar amount of $0 or more.' : 'Enter a risk percentage from 0 to 100.';
       else note = 'Check loss-streak settings: use a whole number above zero and a reserve from 0% to 100%.';
@@ -266,7 +272,7 @@ function individualPlans() {
       id: profile || `compound-manual-${row.dataset.sheetRowId}`, name: title, saved: !!profile,
       room, risk: report.risk,
     } : null);
-    if (report.risk === null && report.roomPctEquity !== null) note += ` Drawdown: ${percentage(report.roomPctEquity)} of equity.`;
+    if (report.risk === null && row.querySelector('[data-manual-risk]').open && report.roomPctEquity !== null) note += ` Drawdown: ${percentage(report.roomPctEquity)} of equity.`;
     inline.textContent = note;
     const card = element('section', '', 'compound-result-section');
     card.append(element('h3', title), element('p', note, 'hedge-callout'));
@@ -307,6 +313,9 @@ function update() {
   field('scenarioControls').hidden = mode.value === 'vest';
   const plan = mode.value === 'vest' ? vestPlan(settings()) : individualPlans();
   field('sendToZones').hidden = mode.value === 'vest';
+  field('viewVestPlan').hidden = mode.value !== 'vest';
+  for (const id of ['compoundEarnedHelp', 'compoundMinimumHelp']) field(id).hidden = mode.value !== 'vest';
+  if (mode.value === 'vest') field('compoundPlanOptions').open = true;
   results.replaceChildren(...plan.sections);
   results.hidden = false;
   status.dataset.state = plan.ready ? 'ready' : 'attention';
@@ -343,8 +352,10 @@ function showPicker() {
     }
     groups.get(sheet.batch.id).append(option);
   }
+  resultPicker.replaceChildren(...options.map(option => option.cloneNode(true)));
   sheetPicker.replaceChildren(...options);
-  sheetPicker.value = activeSheet().id;
+  sheetPicker.value = resultPicker.value = activeSheet().id;
+  field('resultPickerField').hidden = library.sheets.length < 2;
   field('sheetRemove').hidden = library.sheets.length < 2;
   field('sheetRemove').textContent = 'Delete sheet';
   delete field('sheetRemove').dataset.confirm;
@@ -391,6 +402,7 @@ function loadSheet() {
   }
   showPicker();
   const scenario = activeSheet().batch;
+  if (mode.value !== 'vest') field('compoundPlanOptions').open = false;
   field('scenarioNotice').textContent = scenario
     ? `${scenario.label} scenario. These are modeled loss budgets, not order sizes. High risk is not a flip plan.`
     : '';
@@ -455,15 +467,19 @@ rows.addEventListener('click', event => {
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (mode.value === 'individual') { field('makeScenarios').click(); return; }
   remember();
   update();
   field('compoundResultsTitle').focus();
 });
-sheetPicker.addEventListener('change', () => {
-  library.active = sheetPicker.value;
+for (const picker of [sheetPicker, resultPicker]) picker.addEventListener('change', () => {
+  library.active = picker.value;
   loadSheet();
   saveLibrary();
 });
+form.addEventListener('toggle', event => {
+  if (event.target.matches('[data-manual-risk]')) update();
+}, true);
 sheetName.addEventListener('input', () => {
   activeSheet().name = sheetName.value;
   showPicker();
@@ -568,7 +584,7 @@ field('makeScenarios').addEventListener('click', () => {
   library.active = sheets[4].id;
   loadSheet();
   saveLibrary();
-  notice.textContent = `Saved 9 sheets under ${uniqueName}. Normal 2 is open: keeps 50% of drawdown after ${losses} modeled losses. Switch sheets above.`;
-  sheetPicker.focus();
+  notice.textContent = `Saved 9 sheets under ${uniqueName}. Normal 2 is open: keeps 50% of drawdown after ${losses} modeled losses. Switch sheets here.`;
+  field('compoundResultsTitle').focus();
 });
 loadSheet();
