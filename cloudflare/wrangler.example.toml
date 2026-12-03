@@ -1,0 +1,16 @@
+name = "riskdesk-sync"
+main = "./riskdesk-sync.mjs"
+compatibility_date = "2026-12-03"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+RISKDESK_IDENTITY_USER_ID = "replace-with-confirmed-netlify-identity-user-id"
+
+[[hyperdrive]]
+binding = "RISKDESK_DB"
+id = "replace-with-cloudflare-hyperdrive-id"
