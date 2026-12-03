@@ -1,3 +1,4 @@
+import {ENTRY_LOG_PREFIX,readZoneEntries,savedZoneId,updateZoneEntries,zoneEntryKey} from './entry-log.mjs';
 import {liquidityGate,markedLiquidity} from './liquidity-gate.mjs';
 import {suggestZoneStops,zonePatterns} from './zone-stops.mjs';
 import {readSetupJournal,writeSetupJournal} from './setup-journal.mjs';
@@ -179,9 +180,14 @@ const intradayFrames=new Set(['2h','1h','30m','15m']);
 const zoneSelect=(id,label,options,value)=>'<label class="guide-field"><span>'+label+'</span><select id="'+id+'">'+
  options.map(([key,name])=>'<option value="'+esc(key)+'"'+(key===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 function drawZones(){
+ zones.forEach(z=>{z.zoneId??=crypto.randomUUID();});
  const frames=timeframes.map(([id,label])=>[id,label]);
  $('levels').innerHTML=zones.map((z,i)=>'<div class="zone-line">'+priceInput('entry'+i,'Level '+(i+1)+' · actual entry price',z.entry)+
   '<div class="level-preview" id="levelPreview'+i+'" aria-live="polite"></div>'+
+  '<div class="zone-entry-log" id="entryLog'+i+'" hidden>'+
+  '<b id="logCount'+i+'" role="status"></b> <button type="button" class="guide-secondary" data-log-live="'+i+'">Log entry</button> '+
+  '<button type="button" class="guide-secondary" data-undo-live="'+i+'" hidden>Undo last log</button>'+
+  '<small id="logNote'+i+'" class="notes" role="status"></small></div>'+
   '<details'+(z.zoneOpen?' open':'')+' id="features'+i+'"><summary>Entry zone and stop ideas</summary><div class="guide-fields">'+
   zoneSelect('pattern'+i,'Entry zone type',[['','Choose type'],...zonePatterns],z.pattern)+
   zoneSelect('frame'+i,'Entry timeframe',[['','Choose timeframe'],...frames],z.frame)+
@@ -194,7 +200,7 @@ function drawZones(){
  $('addZone').disabled=zones.length>=12;
 }
 function readZones(){zones=zones.map((z,i)=>({
- entry:value('entry'+i),local:value('local'+i),target:value('target'+i),open:$('scalp'+i).open,
+ zoneId:z.zoneId,entry:value('entry'+i),local:value('local'+i),target:value('target'+i),open:$('scalp'+i).open,
  pattern:value('pattern'+i),frame:value('frame'+i),parent:value('parent'+i),low:value('zoneLow'+i),high:value('zoneHigh'+i),
  zoneOpen:$('features'+i).open,
 }));}
@@ -270,6 +276,37 @@ function zoneIdea(z,i,{chart,side,mappedRange,inv,anchor,accounts}){
 }
 const journalOutcomes={open:'Open','played-out':'Played out',invalidated:'Invalidated'};
 let journal=readSetupJournal(storage);
+const liveZoneKey=row=>zoneEntryKey(value('chart'),row.zoneId,row.entry);
+const savedKey=(record,index)=>zoneEntryKey(record.plan.chart,savedZoneId(record,index),record.plan.zones[index]?.entry);
+const zoneCount=entries=>entries.length+' '+(entries.length===1?'entry':'entries')+' logged';
+function paintLiveLog(z,i){
+ const key=liveZoneKey(z), panel=$('entryLog'+i);
+ panel.hidden=!key;
+ if(panel.dataset.key!==key){$('logNote'+i).textContent='';panel.dataset.key=key??'';}
+ if(!key)return;
+ const events=readZoneEntries(storage,key);
+ $('logCount'+i).textContent=zoneCount(events);
+ panel.querySelector('[data-undo-live]').hidden=!events.length;
+}
+function paintJournalLogs(record){
+ const panel=$('journalZoneEntries');
+ const rows=record?.plan.zones.flatMap((zone,i)=>{
+  const key=savedKey(record,i);
+  if(!key)return [];
+  const events=readZoneEntries(storage,key), last=events.at(-1);
+  return ['<div class="zone-entry-log"><b>Level '+(i+1)+' · '+esc(fmt(num(zone.entry),12))+' · '+zoneCount(events)+'</b> '+
+   '<button type="button" class="guide-secondary" data-log-review="'+i+'">Log entry</button> '+
+   (last?'<button type="button" class="guide-secondary" data-undo-review="'+i+'">Undo last log</button>'+
+    '<small class="notes">Last recorded '+esc(new Date(last).toLocaleString())+' (log time)</small>':'')+'</div>'];
+ })??[];
+ panel.hidden=!rows.length;
+ panel.innerHTML=rows.length?'<p class="notes">Entries you actually took. This is a manual log, not a count of touches or fills from a broker.</p>'+rows.join(''):'';
+}
+function safeLog(key,action,node){
+ const events=updateZoneEntries(storage,key,action);
+ node.textContent=events?(action==='log'?'Entry recorded.':'Last log removed.'):'Could not update the entry log in this browser.';
+ return events;
+}
 function fillJournalPicker(id=''){
  const picker=$('journalPicker');
  picker.replaceChildren(option('','Choose a saved setup'),...journal.map(r=>option(r.id,
@@ -283,6 +320,7 @@ function showJournalRecord(){
  $('journalOutcomeFields').hidden=!record;
  $('journalOutcome').value=record?.outcome??'open';
  $('journalNotes').value=record?.notes??'';
+ paintJournalLogs(record);
  return record;
 }
 $('journalPicker').addEventListener('change',()=>{showJournalRecord();$('journalStatus').textContent='';});
@@ -292,8 +330,7 @@ function retainJournal(next){
  }
  journal=next;return true;
 }
-$('saveJournalSetup').onclick=()=>{
- $('setupJournal').open=true;
+function saveCurrentMap(){
  readZones();readContext();
  const chart=value('chart'),mainTimeframe=value('mainTimeframe'),anchor=value('anchor'),invalidation=value('invalidation');
  if(!chart||!(num(anchor)>0&&num(invalidation)>0&&num(anchor)!==num(invalidation))){
@@ -309,7 +346,37 @@ $('saveJournalSetup').onclick=()=>{
  if(!retainJournal([record,...journal]))return;
  fillJournalPicker(id);
  $('journalStatus').textContent='Chart map saved. You can come back to log what happened.';
-};
+ return record;
+}
+$('saveJournalSetup').onclick=()=>{$('setupJournal').open=true;saveCurrentMap();};
+$('levels').addEventListener('click',event=>{
+ const button=event.target.closest('[data-log-live],[data-undo-live]');
+ if(!button)return;
+ readZones();
+ const index=Number(button.dataset.logLive??button.dataset.undoLive);
+ const key=liveZoneKey(zones[index]), notice=$('logNote'+index);
+ if(!key)return;
+ const action=button.dataset.logLive===undefined?'undo':'log';
+ // A first live log also files its chart snapshot so it can be found again in review.
+ if(action==='log'&&!journal.some(record=>record.plan.zones.some((_,i)=>savedKey(record,i)===key))&&!saveCurrentMap()){
+  notice.textContent='Choose a chart and complete the BOS and invalidation to save this entry.';return;
+ }
+ if(!safeLog(key,action,notice))return;
+ paintLiveLog(zones[index],index);
+ paintJournalLogs(journal.find(row=>row.id===value('journalPicker')));
+});
+$('journalZoneEntries').addEventListener('click',event=>{
+ const button=event.target.closest('[data-log-review],[data-undo-review]');
+ if(!button)return;
+ const record=journal.find(row=>row.id===value('journalPicker'));
+ if(!record)return;
+ const index=Number(button.dataset.logReview??button.dataset.undoReview);
+ const action=button.dataset.logReview===undefined?'undo':'log';
+ if(!safeLog(savedKey(record,index),action,$('journalStatus')))return;
+ paintJournalLogs(record);
+ zones.forEach(paintLiveLog);
+ $('journalZoneEntries').querySelector('[data-'+action+'-review="'+index+'"]')?.focus();
+});
 $('loadJournalSetup').onclick=()=>{
  const record=journal.find(r=>r.id===value('journalPicker'));
  if(!record)return;
@@ -318,7 +385,7 @@ $('loadJournalSetup').onclick=()=>{
  for(const key of ['high0','low0','high1','low1','high2','low2'])$(key).value=plan.references?.[key]??'';
  for(const key of Object.keys(contexts))delete contexts[key];
  for(const [key,row] of Object.entries(plan.contexts??{}))contexts[key]={...row,status:'forming',liquidityExtreme:''};
- zones=plan.zones?.length?plan.zones.map(row=>({...row})):[{}];
+ zones=plan.zones?.length?plan.zones.map((row,i)=>({...row,zoneId:savedZoneId(record,i)})):[{}];
  drawZones();drawContext();$('lowerContext').open=!!plan.mainTimeframe;$('samePrices').checked=false;
  $('journalName').value=record.name;
  $('journalStatus').textContent='Chart map loaded. Reconfirm any chart evidence and check current account limits before sizing.';
@@ -461,6 +528,7 @@ function render(){
   const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;
   const ideas=$('featurePreview'+i),idea=zoneIdea(z,i,{chart,side:direction.toLowerCase(),mappedRange,inv,anchor,accounts:matches});
   if(ideas.innerHTML!==idea)ideas.innerHTML=idea;
+  paintLiveLog(z,i);
  });
 }
 $('sizes').addEventListener('change',e=>{if(!e.target.dataset.acc)return;mapped[e.target.dataset.acc]=e.target.value;$('samePrices').checked=false;persist();render();});
@@ -479,4 +547,10 @@ function onEdit(e){
 document.addEventListener('input',onEdit);
 document.addEventListener('change',onEdit);
 window.addEventListener('pageshow',render);
+window.addEventListener('storage',event=>{
+ if(event.key?.startsWith(ENTRY_LOG_PREFIX)){
+  paintJournalLogs(journal.find(row=>row.id===value('journalPicker')));
+  zones.forEach(paintLiveLog);
+ }
+});
 syncAccounts();drawZones();drawContext();render();
