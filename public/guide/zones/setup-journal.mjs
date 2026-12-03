@@ -21,6 +21,9 @@ function normalizePlan(plan) {
     wick: input(plan.wick),
     zones: (Array.isArray(plan.zones) ? plan.zones : []).filter(object).slice(0, 12).map(zone => ({
       entry: input(zone.entry), local: input(zone.local), target: input(zone.target), open: zone.open === true,
+      ...Object.fromEntries(['pattern','frame','parent','low','high'].filter(key=>input(zone[key])!=='')
+        .map(key=>[key,['low','high'].includes(key)?input(zone[key]):text(zone[key],32)])),
+      ...(zone.zoneOpen===true?{zoneOpen:true}:{}),
     })),
     contexts: mapOf(plan.contexts, item => ({
       direction: item?.direction === 'long' || item?.direction === 'short' ? item.direction : '',

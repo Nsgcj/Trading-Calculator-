@@ -1,3 +1,4 @@
+import {suggestZoneStops,zonePatterns} from './zone-stops.mjs';
 import {readSetupJournal,writeSetupJournal} from './setup-journal.mjs';
 import {allocateConfluence,assessConfluence,lowerFrames,timeframes,timeframeRole} from './confluence.mjs';
 import { importedIdeaLimit, readZoneHandoff } from '../../compound-zone.mjs';
@@ -52,7 +53,8 @@ function drawContext(){
    [['','Not mapped'],['long','Bullish'],['short','Bearish']].map(([v,t])=>'<option value="'+v+'"'+(item.direction===v?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    '<label class="guide-field"><span>Structure stage</span><select id="context-status-'+esc(id)+'"><option value="forming">Forming</option><option value="confirmed"'+(item.status==='confirmed'?' selected':'')+'>Confirmed on my chart</option></select></label>'+
    priceInput('context-anchor-'+id,'Local BOS return-to-origin (optional)',item.anchor)+
-   priceInput('context-inv-'+id,'Local invalidation (optional)',item.invalidation)+'</div></details>';
+   priceInput('context-inv-'+id,'Local invalidation (optional)',item.invalidation)+'</div>'+
+   '<button type="button" data-level-frame="'+esc(id)+'" class="guide-secondary">+ Add entry zone on '+esc(label)+'</button></details>';
  }).join(''):'<p class="notes">'+esc(frame?'No lower timeframes for this selection.':'Choose the main setup timeframe first.')+'</p>';
 }
 function readContext(){
@@ -134,19 +136,100 @@ $('accounts').addEventListener('change',e=>{
  $('samePrices').checked=false;persist();render();
 });
 $('chart').addEventListener('change',()=>{$('samePrices').checked=false;persist();render();});
+const titleFrame=id=>timeframes.find(row=>row[0]===id)?.[1]??id;
+const intradayFrames=new Set(['2h','1h','30m','15m']);
+const zoneSelect=(id,label,options,value)=>'<label class="guide-field"><span>'+label+'</span><select id="'+id+'">'+
+ options.map(([key,name])=>'<option value="'+esc(key)+'"'+(key===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 function drawZones(){
+ const frames=timeframes.map(([id,label])=>[id,label]);
  $('levels').innerHTML=zones.map((z,i)=>'<div class="zone-line">'+priceInput('entry'+i,'Level '+(i+1)+' · actual entry price',z.entry)+
   '<div class="level-preview" id="levelPreview'+i+'" aria-live="polite"></div>'+
+  '<details'+(z.zoneOpen?' open':'')+' id="features'+i+'"><summary>Entry zone and stop ideas</summary><div class="guide-fields">'+
+  zoneSelect('pattern'+i,'Entry zone type',[['','Choose type'],...zonePatterns],z.pattern)+
+  zoneSelect('frame'+i,'Entry timeframe',[['','Choose timeframe'],...frames],z.frame)+
+  zoneSelect('parent'+i,'Structure this entry follows',[['','Auto: nearest matching intraday structure'],...frames.filter(([id])=>intradayFrames.has(id))],z.parent)+
+  priceInput('zoneLow'+i,'Zone low',z.low)+priceInput('zoneHigh'+i,'Zone high',z.high)+'</div>'+
+  '<div class="level-preview" id="featurePreview'+i+'" aria-live="polite"></div></details>'+
   '<details'+(z.open?' open':'')+' id="scalp'+i+'"><summary>Scalp at Level '+(i+1)+'</summary><div class="guide-fields">'+
   priceInput('local'+i,'Pullback invalidation',z.local)+priceInput('target'+i,'Pullback target (optional)',z.target)+'</div></details>'+
   (zones.length>1?'<button type="button" data-remove="'+i+'" class="guide-secondary remove">Remove Level '+(i+1)+'</button>':'')+'</div>').join('');
  $('addZone').disabled=zones.length>=12;
 }
 function readZones(){zones=zones.map((z,i)=>({
- entry:value('entry'+i),local:value('local'+i),target:value('target'+i),open:$('scalp'+i).open
+ entry:value('entry'+i),local:value('local'+i),target:value('target'+i),open:$('scalp'+i).open,
+ pattern:value('pattern'+i),frame:value('frame'+i),parent:value('parent'+i),low:value('zoneLow'+i),high:value('zoneHigh'+i),
+ zoneOpen:$('features'+i).open,
 }));}
-$('addZone').onclick=()=>{if(zones.length>=12)return;readZones();zones.push({});drawZones();render();$('entry'+(zones.length-1)).focus();};
-$('levels').addEventListener('click',e=>{if(e.target.dataset.remove===undefined)return;readZones();zones.splice(Number(e.target.dataset.remove),1);drawZones();render();});
+function addLevel(frame=''){
+ if(zones.length>=12)return;
+ readZones();
+ const blank=zones.length===1&&!zones[0].entry&&!zones[0].pattern&&!zones[0].frame&&!zones[0].local&&!zones[0].target;
+ const newLevel=frame?{frame, parent:intradayFrames.has(frame)?frame:'', zoneOpen:true}:{};
+ if(frame&&blank)zones[0]=newLevel;else zones.push(newLevel);
+ drawZones();render();$('entry'+(zones.length-1)).focus();
+}
+$('addZone').onclick=()=>addLevel();
+$('contextRows').addEventListener('click',e=>{if(e.target.dataset.levelFrame)addLevel(e.target.dataset.levelFrame);});
+$('levels').addEventListener('click',e=>{
+ if(e.target.dataset.remove!==undefined){readZones();zones.splice(Number(e.target.dataset.remove),1);drawZones();render();return;}
+ if(e.target.dataset.applyEdge===undefined)return;
+ const i=Number(e.target.dataset.applyEdge), edge=num(e.target.dataset.edge);
+ if(!Number.isFinite(edge))return;
+ $('local'+i).value=String(edge);
+ $('scalp'+i).open=true;render();$('local'+i).focus();
+});
+function contextForZone(z, side){
+ const entryRank=timeframes.findIndex(([id])=>id===z.frame);
+ const mainId=value('mainTimeframe');
+ const pool=timeframes.filter(([id],i)=>intradayFrames.has(id)&&(entryRank<0||i<=entryRank));
+ function mapped(id){
+  if(id===mainId)return {label:titleFrame(id),side,level:num(value('invalidation')),stage:'main'};
+  const row=contexts[id];
+  if(!row||!lowerFrames(mainId).some(([frame])=>frame===id))return null;
+  const a=num(row.anchor),inv=num(row.invalidation);
+  if(!(a>0&&inv>0&&a!==inv))return null;
+  const inferred=a>inv?'long':'short';
+  if(row.direction&&row.direction!==inferred)return null;
+  return {label:titleFrame(id),side:inferred,level:inv,stage:row.status};
+ }
+ if(z.parent) {
+  if(!pool.some(([id])=>id===z.parent))return {note:'Choose structure on the same or a slower timeframe than the entry.'};
+  const chosen=mapped(z.parent);
+  if(!chosen)return {note:'Map both BOS and invalidation on the chosen structure timeframe.'};
+  if(chosen.side!==side)return {note:'This zone follows an opposing setup. Map it as a separate idea; no stop is suggested for the main trade here.', opposing:true};
+  return chosen;
+ }
+ const candidates=pool.map(([id])=>mapped(id)).filter(x=>x?.side===side);
+ return candidates.reverse().find(x=>x.stage==='confirmed'||x.stage==='main')??candidates[0]
+   ??{note:'Map an aligned 2H, 1H, 30m, or 15m invalidation for an intraday stop idea.'};
+}
+function zoneIdea(z,i,{chart,side,mappedRange,inv,anchor,accounts}){
+ if(!z.pattern&&!z.low&&!z.high)return '';
+ if(!mappedRange)return '<p class="notes">Map the main BOS and invalidation to establish a direction first.</p>';
+ const parent=contextForZone(z,side);
+ if(parent.opposing)return '<p class="notes">'+esc(parent.note)+'</p>';
+ const mainTick=chart?.tickSize;
+ const mainFrame=timeframes.findIndex(([id])=>id===value('mainTimeframe'));
+ const input={side,entry:num(z.entry),low:num(z.low),high:num(z.high),pattern:z.pattern,
+  intradayLevel:parent.level,swingLevel:mainFrame>=0&&mainFrame<=4?inv:null,swingWick:num(value('wick')),intradayTicks:num(value('buffer'))};
+ const idea=suggestZoneStops({...input,tick:mainTick});
+ if(idea.error)return '<p class="notes">'+esc(idea.error)+'</p>';
+ const line=(label,detail,source)=>detail?'<p><b>'+esc(label)+'</b> · '+(detail.stop?esc(fmt(detail.stop,12))+' stop idea':'add a chart instrument for a tick buffer')+
+  ' · '+esc(source+' '+fmt(detail.edge,12))+'</p>':'';
+ const source=side==='short'?'far high':'far low';
+ const localReady=idea.scalp.stop&&(side==='short'?idea.scalp.stop<inv:idea.scalp.stop>inv)&&
+  (side==='short'?idea.scalp.edge>=anchor:idea.scalp.edge<=anchor);
+ const prices=accounts.filter(row=>row.instrument&&row.instrument.symbol!==chart?.symbol).map(({a,instrument})=>{
+  const plan=suggestZoneStops({...input,tick:instrument.tickSize});
+  return '<small class="notes">'+esc(a.name+' '+instrument.symbol+' illustration only: '+[plan.scalp?.stop,plan.intraday?.stop,plan.swing?.stop].map(value=>value?fmt(value,12):'—').join(' / '))+'</small>';
+ }).join('');
+ return '<p class="notes">Chart-based stop ideas for review. Distances use the chart tick, not proof of a fill.</p>'+
+  line('Scalp',idea.scalp,source)+
+  (line('Intraday',idea.intraday,(parent.label??'local')+(parent.stage==='forming'?' forming':'')+' invalidation')||
+   '<p class="notes">'+esc(parent.note??'Intraday invalidation must be at or beyond the loss-side edge.')+'</p>')+
+  (line('Swing',idea.swing,'main higher-timeframe loss boundary')||'<p class="notes">Swing needs a mapped 2H-or-higher main invalidation beyond the zone.</p>')+
+  (localReady?'<button class="guide-secondary" type="button" data-apply-edge="'+i+'" data-edge="'+idea.scalp.edge+'">Use zone edge for scalp sizing</button>':'')+prices;
+}
 const journalOutcomes={open:'Open','played-out':'Played out',invalidated:'Invalidated'};
 let journal=readSetupJournal(storage);
 function fillJournalPicker(id=''){
@@ -336,7 +419,10 @@ function render(){
  }).join('')??'';
  if($('compoundAmounts').innerHTML!==amounts)$('compoundAmounts').innerHTML=amounts;
  zones.forEach((z,i)=>{const text=inline[i].length?inline[i].join(''):(z.entry?'<small>Choose an account for size.</small>':'<small>Enter a price to see sizing here.</small>');
-  const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;});
+  const el=$('levelPreview'+i);if(el.innerHTML!==text)el.innerHTML=text;
+  const ideas=$('featurePreview'+i),idea=zoneIdea(z,i,{chart,side:direction.toLowerCase(),mappedRange,inv,anchor,accounts:matches});
+  if(ideas.innerHTML!==idea)ideas.innerHTML=idea;
+ });
 }
 $('sizes').addEventListener('change',e=>{if(!e.target.dataset.acc)return;mapped[e.target.dataset.acc]=e.target.value;$('samePrices').checked=false;persist();render();});
 function onEdit(e){if(e.target.closest?.('#sizes,#accounts,#accountEditor,#setupJournal')||['chart','mainTimeframe'].includes(e.target.id))return;render();}
