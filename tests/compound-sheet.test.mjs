@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeSheet } from '../public/compound-sheet.mjs';
+import { compoundPresets, computeSheet } from '../public/compound-sheet.mjs';
 
 const example = { equity: 500, room: 10, goal: 100, basis: 'equity', amount: 2, losses: 5, keep: 50 };
 
@@ -40,4 +40,18 @@ test('guard never rounds risk up through the failure floor', () => {
   assert.equal(report.risk, .04);
   assert.ok(report.afterStreak >= .01);
   assert.equal(computeSheet({ ...example, room: .03, losses: 4 }).risk, 0);
+});
+
+test('nine named presets use drawdown and the loss streak, not equity or the profit target', () => {
+  const presets = compoundPresets();
+  assert.deepEqual(presets.map(p => p.label), ['Low 1', 'Low 2', 'Low 3', 'Normal 1', 'Normal 2', 'Normal 3', 'High 1', 'High 2', 'High 3']);
+  const scenario = (p, room, goal, losses = 5) =>
+    computeSheet({ ...example, room, goal, losses, basis: 'room', amount: p.riskPercent, keep: p.keep });
+  assert.deepEqual(presets.map(p => scenario(p, 10, 100).risk), [.3, .4, .5, .7, 1, 1.2, 1.4, 1.6, 1.8]);
+  assert.deepEqual(presets.map(p => scenario(p, 1000, 1500).risk), [30, 40, 50, 70, 100, 120, 140, 160, 180]);
+  assert.equal(scenario(presets[4], 1000, 1500).afterStreak, 500);
+  assert.equal(scenario(presets[4], 1000, 1500).steps[0].added, 375);
+  assert.equal(scenario(presets[4], 1000, 2000).risk, 100);
+  assert.ok(scenario(compoundPresets(7)[4], 1000, 1500, 7).afterStreak >= 500);
+  assert.deepEqual(compoundPresets(4), []);
 });

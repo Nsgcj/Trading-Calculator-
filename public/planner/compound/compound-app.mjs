@@ -1,4 +1,4 @@
-import { computeSheet } from '../../compound-sheet.mjs';
+import { compoundPresets, computeSheet } from '../../compound-sheet.mjs';
 import { projectCompound } from '../../compound.mjs';
 import { readCompoundProfiles } from '../../compound-accounts.mjs';
 
@@ -298,6 +298,7 @@ function update() {
   }
   field('compoundVestAssumptions').hidden = mode.value !== 'vest';
   field('compoundSingleGuard').hidden = mode.value === 'vest';
+  field('scenarioControls').hidden = mode.value === 'vest';
   const plan = mode.value === 'vest' ? vestPlan(settings()) : individualPlans();
   results.replaceChildren(...plan.sections);
   results.hidden = false;
@@ -321,7 +322,20 @@ function addIndividual(saved) {
 }
 
 function showPicker() {
-  sheetPicker.replaceChildren(...library.sheets.map((sheet, index) => new Option(sheet.name.trim() || `Sheet ${index + 1}`, sheet.id)));
+  const groups = new Map();
+  const options = [];
+  for (const [index, sheet] of library.sheets.entries()) {
+    const option = new Option(sheet.name.trim() || `Sheet ${index + 1}`, sheet.id);
+    if (!sheet.batch) { options.push(option); continue; }
+    if (!groups.has(sheet.batch.id)) {
+      const group = document.createElement('optgroup');
+      group.label = sheet.batch.name;
+      groups.set(sheet.batch.id, group);
+      options.push(group);
+    }
+    groups.get(sheet.batch.id).append(option);
+  }
+  sheetPicker.replaceChildren(...options);
   sheetPicker.value = activeSheet().id;
   field('sheetRemove').hidden = library.sheets.length < 2;
   field('sheetRemove').textContent = 'Delete sheet';
@@ -367,6 +381,10 @@ function loadSheet() {
     input.value = Object.hasOwn(draft.vestRooms ?? {}, id) ? draft.vestRooms[id] : input.defaultValue;
   }
   showPicker();
+  const scenario = activeSheet().batch;
+  field('scenarioNotice').textContent = scenario
+    ? `${scenario.label} scenario. These are modeled loss budgets, not order sizes. High risk is not a flip plan.`
+    : '';
   update();
 }
 
@@ -463,6 +481,61 @@ field('sheetRemove').addEventListener('click', event => {
   library.active = library.sheets[0].id;
   loadSheet();
   saveLibrary();
+  sheetPicker.focus();
+});
+field('makeScenarios').addEventListener('click', () => {
+  const notice = field('scenarioNotice');
+  const names = new Set();
+  for (const [index, row] of rowList().entries()) {
+    const name = rowField(row, 'name').value.trim() || `Account ${index + 1}`;
+    const drawdown = rowField(row, 'room');
+    const goal = rowField(row, 'target');
+    const booked = number(rowField(row, 'earned')) ?? 0;
+    const profile = rowField(row, 'profile').value;
+    let invalid = null;
+    let message = '';
+    if (!(number(drawdown) > 0)) {
+      invalid = drawdown; message = 'Enter a positive remaining drawdown';
+    } else if (!(number(goal) > 0) || !Number.isFinite(number(goal) - booked)) {
+      invalid = !Number.isFinite(booked) ? rowField(row, 'earned') : goal;
+      message = 'Check the profit goal and closed P&L';
+    } else if (profile && names.has(profile)) {
+      invalid = rowField(row, 'profile'); message = 'Choose a different saved account';
+    }
+    if (invalid) {
+      const details = invalid.closest('details');
+      if (details) details.open = true;
+      const prompt = `${name}: ${message} before generating sheets.`;
+      notice.textContent = prompt;
+      row.querySelector('[data-inline-risk]').textContent = prompt;
+      invalid.focus();
+      return;
+    }
+    if (profile) names.add(profile);
+  }
+  const lossInput = read('sheetLosses');
+  const losses = Math.max(5, Number.isSafeInteger(lossInput) ? lossInput : 5);
+  const presets = compoundPresets(losses);
+  remember();
+  const source = activeSheet();
+  const groupName = source.batch?.name ?? (source.name.trim() || source.accounts[0]?.name.trim() || 'Account');
+  const batchName = groupName.replace(/ · Batch \d+$/, '');
+  const used = new Set(library.sheets.map(sheet => sheet.batch?.name));
+  let uniqueName = batchName;
+  for (let i = 2; used.has(uniqueName); i++) uniqueName = `${batchName} · Batch ${i}`;
+  const batchId = globalThis.crypto.randomUUID();
+  const sheets = presets.map(({ label, keep, riskPercent }) => ({
+    id: globalThis.crypto.randomUUID(), name: label,
+    batch: { id: batchId, name: uniqueName, label },
+    values: { ...source.values, compoundMode: 'individual', sheetLosses: String(losses), sheetKeep: String(keep) },
+    accounts: source.accounts.map(account => ({ ...account, basis: 'room', risk: String(riskPercent) })),
+    selectedVest: source.selectedVest, vestRooms: source.vestRooms,
+  }));
+  library.sheets.push(...sheets);
+  library.active = sheets[4].id;
+  loadSheet();
+  saveLibrary();
+  notice.textContent = `Saved 9 sheets under ${uniqueName}. Normal 2 is open: keeps 50% of drawdown after ${losses} modeled losses. Switch sheets above.`;
   sheetPicker.focus();
 });
 loadSheet();
