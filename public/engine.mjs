@@ -300,7 +300,11 @@ export function sizePosition(p) {
   const contestStatus=contest?session?.status??'unknown':undefined;
   const contestGate=contest?getAdventSizingGate(session,now,a.adventPlatform):null;
   const planOnly=contestGate!==null;
-  const h=getHeadroom(a), riskFraction=numeric(p.riskFraction), budget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
+  const h=getHeadroom(a), riskFraction=numeric(p.riskFraction);
+  const accountBudget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
+  const dollarCap=p.dollarCap===undefined?undefined:numeric(p.dollarCap);
+  const budget=accountBudget===null || dollarCap===undefined ? accountBudget
+    : finitePositive(dollarCap) ? Math.min(accountBudget,dollarCap) : null;
   const entry=numeric(p.entry), requested=numeric(p.stopInput), rr=numeric(p.rr);
   const budgetStop=p.stopMode==='budget', budgetTarget=p.targetMode==='budget';
   const distanceOnly=p.distanceOnly===true;
@@ -320,7 +324,8 @@ export function sizePosition(p) {
   if (!h) errors.push('Enter valid account equity, failure floor and safety reserve.');
   else if (h.raw <= 0) errors.push('Account equity is at/below the failure floor. No trade.');
   else if (h.usable <= 0) errors.push('No usable drawdown remains after the safety reserve.');
-  if (budget === null) errors.push('Risk fraction or daily-loss allowance is invalid.');
+  if (dollarCap !== undefined && !finitePositive(dollarCap)) errors.push('Enter a positive dollar risk amount.');
+  else if (budget === null) errors.push('Risk fraction or daily-loss allowance is invalid.');
   else if (budget <= 0) errors.push('Risk allowance is zero. No trade.');
   if (!distanceOnly && !finitePositive(entry)) errors.push('Entry price must be positive.');
   if (distanceOnly && finitePositive(minNotional) && !finitePositive(entry)) errors.push('Enter a positive reference price to check the venue’s minimum order value.');

@@ -83,3 +83,11 @@ export function buildQuickSizeGrid({
   }
   return output;
 }
+
+/** Convert a dollar loss ceiling and stop width to the selected venue's native quantity. */
+export function sizeQuickDollars({account, instrument, side = 'long', riskFraction, slippageTicks,
+  spreadTicks, feePerUnit, stressExtraTicks, now, dollars, stopUnit, stopDistance, entry} = {}) {
+  return sizePosition({account, instrument, side, riskFraction, slippageTicks, spreadTicks, feePerUnit,
+    stressExtraTicks, now, entry, dollarCap: number(dollars) ?? NaN,
+    distanceOnly: true, stopMode: stopUnit, stopInput: stopDistance, targetMode: 'none'});
+}

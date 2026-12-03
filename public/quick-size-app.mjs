@@ -1,5 +1,5 @@
 import { MODES, fmt, usd } from './engine.mjs';
-import { buildQuickSizeGrid } from './quick-size.mjs';
+import { buildQuickSizeGrid, sizeQuickDollars } from './quick-size.mjs';
 
 const byId = id => document.getElementById(id);
 const stopUnits = ['points', 'ticks', 'pips'];
@@ -70,6 +70,11 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
   const grid = byId('quickGrid');
   const status = byId('quickStatus');
   const selection = byId('quickSelection');
+  const dollars = byId('quickDollars');
+  const distance = byId('quickDistance');
+  const dollarResult = byId('quickDollarResult');
+  const view = byId('quickView');
+  let comparing = false;
   let current;
   let selected = null;
   let selectedButton;
@@ -83,6 +88,52 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
   function updateStopInput() {
     stops.value = typeof settings.stopsByInstrument[stopsKey()] === 'string' ? settings.stopsByInstrument[stopsKey()] : '';
     stops.placeholder = defaultsFor(current.instrument, stopUnit.value).join(', ');
+  }
+
+  function appendCopy(container, quantity) {
+    const copy = make('button', 'Copy size', 'quick-copy');
+    copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(String(quantity));
+        copy.textContent = 'Size copied';
+      } catch {
+        copy.textContent = 'Clipboard unavailable';
+      }
+    });
+    container.append(copy);
+  }
+
+  function renderDollars(referencePrice) {
+    const requested = readOptional(dollars);
+    const width = readOptional(distance);
+    const panel = make('div');
+    if (requested === undefined || width === undefined) {
+      panel.append(make('p', 'Enter your dollar risk and stop distance for one position size.', 'quick-selection-meta'));
+      dollarResult.replaceChildren(panel);
+      return;
+    }
+    const result = sizeQuickDollars({...current, dollars: requested,
+      stopDistance: width, stopUnit: stopUnit.value, entry: referencePrice});
+    const unit = current.instrument.unit || 'units';
+    const quantityLabel = result.quantity === undefined ? 'No size' : resultLabel(result, unit);
+    const suffix = result.planOnly ? ' · Planning only' : current.specPending ? ' · Refreshing specs'
+      : result.status === 'VERIFY' ? ' · Verify settings' : '';
+    panel.append(make('strong', quantityLabel + suffix, 'quick-selection-quantity'));
+    const info = [];
+    if (Number.isFinite(result.risk)) info.push(money(result.risk) + ' modeled loss incl. entered costs');
+    if (Number.isFinite(result.budget) && result.budget < requested) info.push(
+      'Current risk mode or account limits cap this at ' + money(result.budget));
+    if (Number.isFinite(result.minimumUnitRisk)) info.push(money(result.minimumUnitRisk) + ' risk at the minimum size');
+    if (info.length) panel.append(make('p', info.join(' · '), 'quick-selection-meta'));
+    const messages = result.errors?.length ? result.errors : result.warnings;
+    if (messages?.length) {
+      const list = make('ul', '', result.errors?.length ? 'quick-error' : 'quick-selection-notes');
+      list.append(...messages.map(message => make('li', message)));
+      panel.append(list);
+    }
+    dollarResult.replaceChildren(panel);
+    if (result.status === 'CALCULATED' && !current.specPending) appendCopy(dollarResult, result.quantity);
   }
 
   function showCell(row, column, result, unit, button) {
@@ -113,17 +164,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
     }
     selection.replaceChildren(text);
     if (result.status === 'CALCULATED' && !row.isHypothetical && !current.specPending) {
-      const copy = make('button', 'Copy size', 'quick-copy');
-      copy.type = 'button';
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(String(result.quantity));
-          copy.textContent = 'Size copied';
-        } catch {
-          copy.textContent = 'Clipboard unavailable';
-        }
-      });
-      selection.append(copy);
+      appendCopy(selection, result.quantity);
     }
   }
 
@@ -185,6 +226,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
     const referencePrice = readOptional(entry) ?? inheritedPrice;
     entry.placeholder = inheritedPrice === undefined ? '' : String(inheritedPrice);
     byId('quickEntryField').hidden = !requiredEntry;
+    if (!comparing) return renderDollars(referencePrice);
     const customStops = stops.value.trim();
     const stopDistances = customStops ? customStops.split(',').map(value => Number(value.trim())) : defaultsFor(contract, stopUnit.value);
     const report = buildQuickSizeGrid({
@@ -229,7 +271,10 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
     riskMode.value = mode;
     const hasPips = Number(params.instrument.pipSize) > 0;
     stopUnit.querySelector('[value="pips"]').disabled = !hasPips;
-    if (instrumentChanged) entry.value = '';
+    if (instrumentChanged) {
+      entry.value = '';
+      distance.value = '';
+    }
     if (instrumentChanged || (stopUnit.value === 'pips' && !hasPips)) {
       const savedUnit = settings.stopUnitByInstrument[params.instrument.id];
       stopUnit.value = stopUnits.includes(savedUnit) && (savedUnit !== 'pips' || hasPips) ? savedUnit : hasPips ? 'pips' : 'points';
@@ -254,6 +299,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
   });
   stopUnit.addEventListener('change', () => {
     settings.stopUnitByInstrument[current.instrument.id] = stopUnit.value;
+    distance.value = '';
     updateStopInput();
     selected = null;
     save();
@@ -265,7 +311,17 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
     settings.stopsByInstrument[stopsKey()] = stops.value;
     save();
   });
-  for (const input of [entry, equity, drawdown]) input.addEventListener('input', update);
+  view.addEventListener('click', () => {
+    comparing = !comparing;
+    view.setAttribute('aria-pressed', String(comparing));
+    view.textContent = comparing ? 'Back to dollar sizing' : 'Compare sizes across stops';
+    for (const field of section.querySelectorAll('[data-quick-single]')) field.hidden = comparing;
+    for (const field of section.querySelectorAll('[data-quick-grid]')) field.hidden = !comparing;
+    dollarResult.hidden = comparing;
+    byId('quickGridView').hidden = !comparing;
+    update();
+  });
+  for (const input of [entry, equity, drawdown, dollars, distance]) input.addEventListener('input', update);
   section.addEventListener('toggle', update);
   const openFromLink = () => { section.open = true; };
   document.querySelector('a[href="#quick-size"]').addEventListener('click', () => {
