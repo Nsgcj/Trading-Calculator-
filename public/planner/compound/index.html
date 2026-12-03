@@ -39,6 +39,7 @@
         <label class="field">Sheet name<input id="sheetName" maxlength="70" placeholder="My compound sheet"></label>
         <button id="sheetNew" class="link-button" type="button">+ New sheet</button>
         <button id="sheetRemove" class="link-button compound-remove" type="button">Delete sheet</button>
+        <p id="batchDuplicates" class="hedge-help" role="status"></p>
         <p id="sheetStatus" class="hedge-help" role="status">Sheets save in this browser, not across devices.</p>
       </section>
 
@@ -105,7 +106,7 @@
 
           <div id="scenarioControls" class="compound-scenarios">
             <button id="makeScenarios" class="copy-button" type="button">Generate 9 risk sheets</button>
-            <p class="hedge-help">Only remaining drawdown and profit goal are needed. Equity and manual risk are optional.</p>
+            <p class="hedge-help">Enter remaining drawdown and profit goal. Each set compares nine loss budgets. It does not predict payout or survival.</p>
           </div>
 
           <fieldset id="compoundVestAssumptions" hidden>

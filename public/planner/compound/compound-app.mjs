@@ -1,3 +1,4 @@
+import { batchFamily, indexCompoundBatches } from '../../compound-batches.mjs';
 import { writeZoneHandoff } from '../../compound-zone.mjs';
 import { compoundPresets, computeSheet } from '../../compound-sheet.mjs';
 import { projectCompound } from '../../compound.mjs';
@@ -341,7 +342,8 @@ function addIndividual(saved) {
 function showPicker() {
   const groups = new Map();
   const options = [];
-  for (const [index, sheet] of library.sheets.entries()) {
+  const { aliases, visible } = indexCompoundBatches(library.sheets);
+  for (const [index, sheet] of visible.entries()) {
     const option = new Option(sheet.name.trim() || `Sheet ${index + 1}`, sheet.id);
     if (!sheet.batch) { options.push(option); continue; }
     if (!groups.has(sheet.batch.id)) {
@@ -355,7 +357,9 @@ function showPicker() {
   resultPicker.replaceChildren(...options.map(option => option.cloneNode(true)));
   sheetPicker.replaceChildren(...options);
   sheetPicker.value = resultPicker.value = activeSheet().id;
-  field('resultPickerField').hidden = library.sheets.length < 2;
+  field('resultPickerField').hidden = visible.length < 2;
+  field('batchDuplicates').textContent = aliases.size
+    ? `${aliases.size / 9} identical extra ${aliases.size === 9 ? 'set hidden' : 'sets hidden'}. Sheets with different settings or edits are still shown.` : '';
   field('sheetRemove').hidden = library.sheets.length < 2;
   field('sheetRemove').textContent = 'Delete sheet';
   delete field('sheetRemove').dataset.confirm;
@@ -384,6 +388,8 @@ function remember() {
 
 function loadSheet() {
   field('zoneSendNotice').textContent = '';
+  const { aliases } = indexCompoundBatches(library.sheets);
+  if (aliases.has(library.active)) library.active = aliases.get(library.active);
   const draft = activeSheet();
   sheetName.value = draft.name;
   for (const id of settingsFields) {
@@ -404,7 +410,7 @@ function loadSheet() {
   const scenario = activeSheet().batch;
   if (mode.value !== 'vest') field('compoundPlanOptions').open = false;
   field('scenarioNotice').textContent = scenario
-    ? `${scenario.label} scenario. These are modeled loss budgets, not order sizes. High risk is not a flip plan.`
+    ? `${scenario.label} scenario. These are modeled loss budgets, not market-tested strategies or order sizes. High risk is not a flip plan.`
     : '';
   update();
 }
@@ -568,7 +574,7 @@ field('makeScenarios').addEventListener('click', () => {
   remember();
   const source = activeSheet();
   const groupName = source.batch?.name ?? (source.name.trim() || source.accounts[0]?.name.trim() || 'Account');
-  const batchName = groupName.replace(/ · Batch \d+$/, '');
+  const batchName = batchFamily(groupName);
   const used = new Set(library.sheets.map(sheet => sheet.batch?.name));
   let uniqueName = batchName;
   for (let i = 2; used.has(uniqueName); i++) uniqueName = `${batchName} · Batch ${i}`;
@@ -580,11 +586,13 @@ field('makeScenarios').addEventListener('click', () => {
     accounts: source.accounts.map(account => ({ ...account, basis: 'room', risk: String(riskPercent) })),
     selectedVest: source.selectedVest, vestRooms: source.vestRooms,
   }));
-  library.sheets.push(...sheets);
-  library.active = sheets[4].id;
+  const existing = indexCompoundBatches(library.sheets).matching(sheets);
+  if (!existing) library.sheets.push(...sheets);
+  library.active = (existing ?? sheets).find(sheet => sheet.batch.label === 'Normal 2').id;
   loadSheet();
   saveLibrary();
-  notice.textContent = `Saved 9 sheets under ${uniqueName}. Normal 2 is open: keeps 50% of drawdown after ${losses} modeled losses. Switch sheets here.`;
+  notice.textContent = (existing ? 'Opened your existing nine sheets. ' : `Saved 9 sheets under ${uniqueName}. `)
+    + `Normal 2 models keeping 50% of drawdown after ${losses} losses. Switch sheets here.`;
   field('compoundResultsTitle').focus();
 });
 loadSheet();
