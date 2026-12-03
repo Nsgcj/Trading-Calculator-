@@ -36,10 +36,22 @@
 <h2 id="setupTitle">2. Map the setup</h2>
 <div class="guide-fields">
 <div class="guide-field"><label for="chart">Chart instrument</label><select id="chart"></select></div>
+<div class="guide-field"><label for="mainTimeframe">Main setup timeframe</label><select id="mainTimeframe"><option value="">Choose timeframe (optional for sizing)</option></select><small>Identify the chart that sets the main idea.</small></div>
 <div class="guide-field"><label for="anchor">BOS return-to-origin level</label><input id="anchor" type="number" step="any" inputmode="decimal" placeholder="e.g. 7322.25"><small>This anchors the range. It is not an order.</small></div>
 <div class="guide-field"><label for="invalidation">Setup invalidation</label><input id="invalidation" type="number" step="any" inputmode="decimal" placeholder="e.g. 7674.50"></div>
 </div>
 <p id="setupMap" role="status"></p>
+<details id="lowerContext">
+<summary>Add lower-timeframe context</summary>
+<p class="notes">Record the structure you see. A lower-timeframe retracement does not change the main setup’s direction.</p>
+<div id="contextRows"></div>
+<details>
+<summary>How the planner weighs context</summary>
+<p class="notes">A confirmed 4H observation counts 4, 1H counts 3, 30m counts 2, and 15m/5m count 1 each. Forming structure counts half. A mapped opposing alternative is a separate plan, not a simultaneous trade. These are planning rules, not statistical confidence.</p>
+</details>
+</details>
+<p id="confluenceStatus" class="notes" role="status" hidden></p>
+<div id="confluenceBudgets" hidden></div>
 <div id="levels"></div>
 <div class="simple-buttons"><button id="addZone" class="guide-secondary" type="button">+ Add level</button></div>
 <details><summary>Optional chart references: previous highs and lows</summary><div id="referenceFields" class="guide-fields"></div><small>For chart context only. Enter your actual entry prices below the setup; the planner won’t guess your Fib orientation.</small></details>
