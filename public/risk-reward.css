@@ -1,0 +1,46 @@
+.rr-fields,
+.rr-result {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rr-result {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 8px 0;
+}
+
+.rr-result > div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: #0e1927;
+}
+
+.rr-result dt {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.rr-result dd {
+  margin: 4px 0 0;
+  font-size: clamp(15px, 2vw, 20px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rr-result > div:last-child dd { color: var(--teal); }
+#rrStatus[data-state="invalid"] { color: #ffada9; }
+#rrStatus[data-state="calculated"] { color: var(--teal); }
+#rrForm .quick-copy { margin-top: 10px; }
+
+@media (max-width: 680px) {
+  .rr-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 365px) {
+  .rr-result { gap: 6px; }
+  .rr-result > div { padding: 8px 6px; }
+}
