@@ -24,20 +24,43 @@ export function allocation(input = {}) {
   return {cap, goal, account:{equity, floor:equity-room, reserve:0, dailyRemaining:daily, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, verified:false}};
 }
 
-export function planSize(input, levels, instrument, costs = {}) {
+export function planSize(input, levels = {}, instrument, costs = {}) {
   const model = allocation(input);
   if (model.issue) return model;
-  if (!model.cap || model.account.maxQuantity === 0) return {...model, issue:'No trade: there is no risk room or position capacity.'};
-  const rr = calculateRiskReward(levels);
-  if (rr.status !== 'calculated') return {...model, issue:rr.message};
-  if (!instrument?.id) return {...model, issue:'Choose an instrument in the Trade Planner.'};
-  const result = sizePosition({
-    ...costs, account:model.account, instrument, side:rr.side, riskFraction:Math.min(1,model.cap/(model.account.equity-model.account.floor)), dollarCap:model.cap,
-    entry:levels.entry, stopMode:'price', stopInput:levels.stop, targetMode:'none',
+  const out = {...model, style:input.type};
+  if (!model.cap || model.account.maxQuantity === 0) return {...out, state:'blocked', issue:'No trade: there is no risk room or position capacity.'};
+  const entry=amount(levels.entry), stop=amount(levels.stop), target=amount(levels.target);
+  if (!ok(entry,0.000001) || !ok(stop,0.000001)) return {...out,state:'levels',issue:'Enter an entry and protective stop to size. The target is only needed for Risk/Reward.'};
+  const side=levels.direction==='long'||levels.direction==='short'?levels.direction:stop<entry?'long':'short';
+  if (side==='short'?stop<=entry:stop>=entry) {
+    const relation=side==='short'?'above':'below';
+    return {...out,state:'stop',issue:`For a ${side}, use a stop ${relation} your ${entry.toLocaleString('en-US')} entry. Your stop is ${stop.toLocaleString('en-US')}. No size calculated.`};
+  }
+  if (!instrument?.id) return {...out,state:'instrument',issue:'Choose an instrument in the Trade Planner.'};
+  const isPerp=/perpetual|perp|linear swap/i.test(instrument.asset??'') || ['vest','hyperliquid','perp-custom','bybit-linear','binance-linear'].includes(instrument.platform);
+  if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose a perpetual contract in the Trade Planner, not the futures or spot version.'};
+  const leverage=amount(input.leverage), cash=amount(input.buyingPower);
+  if (input.type==='perp' && leverage!==undefined && !ok(leverage,1)) return {...out,state:'blocked',issue:'Enter leverage of at least 1× or leave it blank.'};
+  if (input.type==='personal' && cash!==undefined && !ok(cash)) return {...out,state:'blocked',issue:'Enter nonnegative buying power or leave it blank.'};
+  const account={...model.account};
+  const point=Number(instrument.pointValueQuote)*Number(instrument.quoteToUSD);
+  const unitNotional=entry*point;
+  const spot=/equity|stock|etf|crypto spot/i.test(instrument.asset??'') && !isPerp && instrument.platform!=='futures';
+  const available=input.type==='perp'&&leverage!==undefined ? model.account.equity*leverage
+    : input.type==='personal'&&spot ? (cash ?? model.account.equity) : undefined;
+  if (Number.isFinite(available)&&unitNotional>0) {
+    account.maxQuantity=Math.min(account.maxQuantity??Infinity,available/unitNotional);
+  }
+  const result=sizePosition({
+    ...costs,account,instrument,side,riskFraction:Math.min(1,model.cap/(model.account.equity-model.account.floor)),dollarCap:model.cap,
+    entry,stopMode:'price',stopInput:stop,targetMode:'none',
   });
-  // Show reward at the exact entered target for the modeled quantity, using the same cost estimate as the stop.
-  const raw = rr.reward * Number(instrument.pointValueQuote) * Number(instrument.quoteToUSD) * result.quantity;
-  return {...model, result, reward:raw-result.roundTripCosts};
+  const rr=target===undefined?null:ok(target,0.000001)?calculateRiskReward({entry,stop,target,direction:side}):{status:'invalid',message:'Enter a positive target price.'};
+  const reward=rr?.status==='calculated'?rr.reward*point*result.quantity-result.roundTripCosts:NaN;
+  return {...out, side, result, reward, state:Number.isFinite(result.quantity)?'sized':'blocked',
+    targetIssue:rr?.status==='invalid'?rr.message:undefined,
+    margin:input.type==='perp'&&leverage!==undefined?result.notionalUSD/leverage:undefined,
+    balance:input.type==='personal'&&spot?available:undefined};
 }
 
 export function sheetChoices(library) {
