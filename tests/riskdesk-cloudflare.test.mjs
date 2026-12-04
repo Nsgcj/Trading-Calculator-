@@ -59,3 +59,22 @@ test('preview, cross-site, forged identity, unconfirmed and non-owner sessions c
     assert.equal(result.status, 401);
   }
 });
+
+test('Netlify runtime session cookies preserve the owner-verification boundary', async () => {
+  const request = new Request(endpoint);
+  const cookieNames = [];
+  const cookies = {get(name) {cookieNames.push(name); return name === 'nf_jwt' ? jwt : 'unused';}};
+  let requests = 0;
+  const forward = async (url, {headers}) => {
+    requests++;
+    assert.equal(String(url), worker);
+    assert.equal(headers.Authorization, 'Bearer ' + jwt);
+    assert.equal(headers.Cookie, undefined);
+    return Response.json({revision:0,data:{version:1,records:{}}});
+  };
+  assert.equal((await proxyRiskDeskSync(request, worker, origin, forward, cookies)).status, 200);
+  assert.deepEqual(cookieNames,['nf_jwt']);
+  assert.equal(requests,1);
+  assert.deepEqual(await (await proxyRiskDeskSync(request, worker, origin, forward)).json(),{error:'session_required'});
+  assert.equal(requests,1);
+});

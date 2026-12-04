@@ -12,11 +12,12 @@ function workerURL(config) {
   } catch {}
   return null;
 }
-function authCookie(request) {
-  const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)nf_jwt=([^;]*)/)?.[1];
+function authCookie(request, cookies) {
+  // Netlify may handle its Identity cookies in the Functions runtime context.
+  const cookie = cookies?.get('nf_jwt') ?? request.headers.get('cookie')?.match(/(?:^|;\s*)nf_jwt=([^;]*)/)?.[1];
   return cookie && cookie.length <= 8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(cookie) ? cookie : null;
 }
-export async function proxyRiskDeskSync(request, worker, productionOrigin, fetchWorker = fetch) {
+export async function proxyRiskDeskSync(request, worker, productionOrigin, fetchWorker = fetch, cookies) {
   const upstream = workerURL(worker);
   const origin = new URL(request.url).origin;
   if (!upstream || !productionOrigin || origin !== productionOrigin) return response(503, 'sync_unavailable');
@@ -25,8 +26,8 @@ export async function proxyRiskDeskSync(request, worker, productionOrigin, fetch
   const site = request.headers.get('sec-fetch-site');
   if ((caller !== null && caller !== origin) || (!caller && request.method === 'PUT')
       || (site && !['same-origin', 'none'].includes(site))) return response(403, 'origin_forbidden');
-  const token = authCookie(request);
-  if (!token) return response(401, 'authentication_required');
+  const token = authCookie(request, cookies);
+  if (!token) return response(401, 'session_required');
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
   const options = { method: request.method, headers, redirect: 'error', signal: AbortSignal.timeout(14000) };
   if (request.method === 'PUT') {

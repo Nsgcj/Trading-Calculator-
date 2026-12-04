@@ -37,7 +37,7 @@ const directHandler = createRiskDeskSyncHandler({
   openRepository
 });
 
-export default (request) => {
+export default (request, context) => {
   // An older tab may still have the old script in memory after deployment.
   // Keep both backends closed to those requests, including automatic retries.
   if (process.env.RISKDESK_SYNC_ENABLED === 'true' &&
@@ -50,6 +50,6 @@ export default (request) => {
   }
   const worker = process.env.RISKDESK_SYNC_WORKER_URL;
   return worker && process.env.RISKDESK_SYNC_ENABLED === 'true'
-    ? proxyRiskDeskSync(request, worker, productionOrigin())
+    ? proxyRiskDeskSync(request, worker, productionOrigin(), fetch, context?.cookies)
     : directHandler(request);
 };
