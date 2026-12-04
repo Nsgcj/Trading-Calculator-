@@ -1,3 +1,4 @@
+import { SYNC_CONSENT_HEADER, SYNC_CONSENT_VERSION } from '../../public/sync-consent.mjs';
 import { proxyRiskDeskSync } from '../lib/riskdesk-sync-worker-proxy.mjs';
 import { createRiskDeskSyncHandler, postgresRepository } from '../lib/riskdesk-sync.mjs';
 
@@ -37,6 +38,16 @@ const directHandler = createRiskDeskSyncHandler({
 });
 
 export default (request) => {
+  // An older tab may still have the old script in memory after deployment.
+  // Keep both backends closed to those requests, including automatic retries.
+  if (process.env.RISKDESK_SYNC_ENABLED === 'true' &&
+      ['GET', 'PUT'].includes(request.method) &&
+      request.headers.get(SYNC_CONSENT_HEADER) !== SYNC_CONSENT_VERSION) {
+    return Response.json({error: 'renew_sync_consent'}, {
+      status: 428,
+      headers: {'Cache-Control': 'private, no-store', 'Netlify-CDN-Cache-Control': 'no-store'}
+    });
+  }
   const worker = process.env.RISKDESK_SYNC_WORKER_URL;
   return worker && process.env.RISKDESK_SYNC_ENABLED === 'true'
     ? proxyRiskDeskSync(request, worker, productionOrigin())

@@ -1,7 +1,8 @@
 import {applySyncDocument,captureSyncDocument,emptySyncDocument,equalSyncDocuments,isSyncKey,mergeSyncDocuments} from './account-sync-model.mjs';
+import {SYNC_OWNER_KEY, LEGACY_SYNC_OWNER_KEY, SYNC_CONSENT_HEADER, SYNC_CONSENT_VERSION} from './sync-consent.mjs';
 const mount=document.querySelector('[data-riskdesk-sync]');
 const $=id=>document.getElementById(id);
-const ownerKey='risk-desk-sync-owner-v1',baseKey='risk-desk-sync-baseline-v1';
+const baseKey='risk-desk-sync-baseline-v1';
 let sdk,user=null,busy=false;
 let store;try{store=localStorage;}catch{}
 const account=mount?.dataset.riskdeskSync==='account';
@@ -21,7 +22,9 @@ function validDocument(doc){
   })());
 }
 function getBase(){try{const data=JSON.parse(store?.getItem(baseKey));return validDocument(data)?data:emptySyncDocument();}catch{return emptySyncDocument();}}
-const canSync=()=>user?.id&&store&&store.getItem(ownerKey)===user.id;
+const canSync=()=>{
+ try{return !!user?.id&&store?.getItem(SYNC_OWNER_KEY)===user.id;}catch{return false;}
+};
 function notify(){window.dispatchEvent(new Event('riskdesk:sync-applied'));}
 function buttons(){if(!account)return;$('riskDeskLogin').hidden=!!user;$('riskDeskActions').hidden=!user;$('syncNow').textContent=canSync()?'Sync now':'Sync this browser';}
 function conflict(info){
@@ -39,7 +42,7 @@ async function sync(choice){
   for(let attempt=0;attempt<3;attempt++){
    if(!canSync())return;
    const local=captureSyncDocument(store);
-   const response=await fetch('/.netlify/functions/riskdesk-sync',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
+   const response=await fetch('/.netlify/functions/riskdesk-sync',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json',[SYNC_CONSENT_HEADER]:SYNC_CONSENT_VERSION}});
    if(response.status===401){status('Sign in again to sync. Local records are still here.');return;}
    if(response.status===503){status('Cloud sync isn’t configured here. Your records stay in this browser.');return;}
    if(!response.ok)throw Error('read');
@@ -56,7 +59,7 @@ async function sync(choice){
    }
    if(!equalSyncDocuments(data,merged.document)){
     const push=await fetch('/.netlify/functions/riskdesk-sync',{method:'PUT',credentials:'same-origin',cache:'no-store',
-     headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({revision,data:merged.document})});
+     headers:{'Content-Type':'application/json',Accept:'application/json',[SYNC_CONSENT_HEADER]:SYNC_CONSENT_VERSION},body:JSON.stringify({revision,data:merged.document})});
     if(push.status===409)continue;
     if(!push.ok)throw Error('write');
    }
@@ -113,9 +116,9 @@ async function init(){
   $('syncNow').onclick=()=>{
    if(!user?.id||!store)return;
    try{
-    const owner=store.getItem(ownerKey);
-    if(owner&&owner!==user.id){status('These records are linked to another login. Use your own browser profile to avoid mixing data.');return;}
-    store.setItem(ownerKey,user.id);void sync();
+    const owners=[store.getItem(SYNC_OWNER_KEY),store.getItem(LEGACY_SYNC_OWNER_KEY)];
+    if(owners.some(owner=>owner&&owner!==user.id)){status('These records are linked to another login. Use your own browser profile to avoid mixing data.');return;}
+    store.setItem(SYNC_OWNER_KEY,user.id);void sync();
    }catch{status('Browser storage is unavailable.');}
   };
   $('signOut').onclick=async ()=>{
