@@ -22,6 +22,13 @@ function validDocument(doc){
   })());
 }
 function getBase(){try{const data=JSON.parse(store?.getItem(baseKey));return validDocument(data)?data:emptySyncDocument();}catch{return emptySyncDocument();}}
+function sameOriginSyncHeaders(extra={}) {
+ const headers={Accept:'application/json',[SYNC_CONSENT_HEADER]:SYNC_CONSENT_VERSION,...extra};
+ // This is the access cookie set by the Netlify Identity browser SDK. Never read or send the refresh cookie.
+ const access=document.cookie.match(/(?:^|;\s*)nf_jwt=([\w-]+\.[\w-]+\.[\w-]+)(?:;|$)/)?.[1];
+ if(access&&access.length<=8192) headers.Authorization='Bearer '+access;
+ return headers;
+}
 const canSync=()=>{
  try{return !!user?.id&&store?.getItem(SYNC_OWNER_KEY)===user.id;}catch{return false;}
 };
@@ -42,8 +49,11 @@ async function sync(choice){
   for(let attempt=0;attempt<3;attempt++){
    if(!canSync())return;
    const local=captureSyncDocument(store);
-   const response=await fetch('/.netlify/functions/riskdesk-sync',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json',[SYNC_CONSENT_HEADER]:SYNC_CONSENT_VERSION}});
-   if(response.status===401){status('Sign in again to sync. Local records are still here.');return;}
+   const response=await fetch('/.netlify/functions/riskdesk-sync',{cache:'no-store',credentials:'same-origin',mode:'same-origin',redirect:'error',headers:sameOriginSyncHeaders()});
+   if(response.status===401){
+    const error=(await response.json().catch(()=>null))?.error;
+    status(error==='session_required'?'Sync did not receive your login. Local records are still here.':'Cloud sync did not accept your login. Local records are still here.');return;
+   }
    if(response.status===503){status('Cloud sync isn’t configured here. Your records stay in this browser.');return;}
    if(!response.ok)throw Error('read');
    const {revision,data}=await response.json();
@@ -59,7 +69,7 @@ async function sync(choice){
    }
    if(!equalSyncDocuments(data,merged.document)){
     const push=await fetch('/.netlify/functions/riskdesk-sync',{method:'PUT',credentials:'same-origin',cache:'no-store',
-     headers:{'Content-Type':'application/json',Accept:'application/json',[SYNC_CONSENT_HEADER]:SYNC_CONSENT_VERSION},body:JSON.stringify({revision,data:merged.document})});
+     mode:'same-origin',redirect:'error',headers:sameOriginSyncHeaders({'Content-Type':'application/json'}),body:JSON.stringify({revision,data:merged.document})});
     if(push.status===409)continue;
     if(!push.ok)throw Error('write');
    }

@@ -74,7 +74,9 @@ test('Netlify runtime session cookies preserve the owner-verification boundary',
   };
   assert.equal((await proxyRiskDeskSync(request, worker, origin, forward, cookies)).status, 200);
   assert.deepEqual(cookieNames,['nf_jwt']);
-  assert.equal(requests,1);
+  const explicit=new Request(endpoint,{headers:{Authorization:'Bearer '+jwt}});
+  assert.equal((await proxyRiskDeskSync(explicit,worker,origin,forward)).status,200);
+  assert.equal(requests,2);
   assert.deepEqual(await (await proxyRiskDeskSync(request, worker, origin, forward)).json(),{error:'session_required'});
-  assert.equal(requests,1);
+  assert.equal(requests,2);
 });
