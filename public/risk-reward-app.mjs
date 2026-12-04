@@ -26,7 +26,7 @@ if (section) {
     if (!calculated) return;
     byId('rrRisk').textContent = format(value.risk);
     byId('rrReward').textContent = format(value.reward);
-    byId('rrRatio').textContent = '1 : ' + format(value.rMultiple);
+    byId('rrRatio').textContent = '1 : ' + (value.rMultiple < .01 ? '<0.01' : new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(value.rMultiple));
   };
   form.addEventListener('input', render);
   form.addEventListener('submit', event => event.preventDefault());

@@ -28,7 +28,7 @@
         <div class="eyebrow"><span class="teal-point"></span> PLAN FIRST. THEN SIZE.</div>
         <h1>Risk &amp; Position Size</h1>
         <p>Pick the trade you’re planning, check the reward, then decide how much to risk.</p>
-        <nav class="flow-shortcuts" aria-label="Desk steps"><a href="#trade-planner">Plan the trade</a><a href="#risk-reward">Risk/Reward</a><a href="#universal-size">Dollar Risk &amp; Size</a></nav>
+        <nav class="flow-shortcuts" aria-label="Desk steps"><a href="#trade-planner">Plan the trade</a><a href="#risk-reward">Risk/Reward</a><a href="#universal-size">Dollar Risk &amp; Size</a><a href="./planner/compound/#compoundOdds">30/60/90 Compound</a></nav>
       </header>
       <section class="panel desk-step" id="trade-planner" aria-labelledby="flowPlanTitle">
         <div class="section-kicker">STEP 1</div>
@@ -54,7 +54,7 @@
             <div class="rr-fields">
               <div class="field"><label for="rrEntry">Entry price</label><input id="rrEntry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
               <div class="field"><label for="rrStop">Stop price</label><input id="rrStop" type="number" step="any" inputmode="decimal" placeholder="e.g. 7395" /></div>
-              <div class="field"><label for="rrTarget">Target price</label><input id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
+              <div class="field"><label for="rrTarget">Target price <small>(for R/R)</small></label><input id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
               <div class="field"><label for="rrSide">Direction</label><select id="rrSide"><option value="auto">Auto</option><option value="long">Long</option><option value="short">Short</option></select></div>
             </div>
             <div aria-live="polite">
@@ -82,6 +82,11 @@
             <div class="field"><label for="flowDollars">Risk cap (USD)</label><input id="flowDollars" type="number" min="0" step="any" inputmode="decimal"></div>
             <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
           </div>
+          <div class="flow-fields" id="flowStyleInputs">
+            <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used for an estimated margin check only. It never raises your stop-risk cap.</small></div>
+            <div class="field" id="flowCashField" hidden><label for="flowCash">Buying power for shares / spot (optional)</label><input id="flowCash" type="number" min="0" step="any" inputmode="decimal"><small>Defaults to current equity for cash instruments. Derivative margin varies by venue.</small></div>
+          </div>
+          <p class="micro-note" id="flowStyleHelp"></p>
           <p class="micro-note">Enter a percentage or a dollar cap. If you enter both, the lower amount applies, and sizing can never exceed remaining drawdown.</p>
           <details class="flow-optional"><summary>Daily loss limit, size cap &amp; execution costs</summary>
             <div class="flow-fields">
@@ -95,16 +100,21 @@
           <details class="flow-optional"><summary>Use a saved Compound sheet</summary>
             <div class="flow-fields"><div class="field"><label for="flowSheet">Sheet &amp; account</label><select id="flowSheet"><option value="">Choose a saved sheet</option></select></div></div>
             <button id="flowUseSheet" type="button" class="quick-copy" disabled>Use this sheet’s numbers</button>
-            <a href="./planner/compound/" class="link-button">Open all Compound Sheets</a>
+            <a href="./planner/compound/#compoundOdds" class="link-button">Open the 30/60/90 Compound plan</a>
             <p class="micro-note" id="flowSheetNotice" role="status"></p>
           </details>
+          <div class="flow-result-heading"><h3>Position ticket</h3><span id="flowTicketStatus" class="flow-ticket-badge">Needs inputs</span></div>
+          <p id="flowSizeStatus" class="flow-result-notice" role="status"></p>
+          <a id="flowFixStop" href="#risk-reward" class="link-button" hidden>Go back to the stop price</a>
           <dl class="rr-result flow-output" aria-label="Trade sizing result">
             <div><dt>Effective risk cap</dt><dd id="flowRiskOut">—</dd></div>
-            <div><dt>Position size</dt><dd id="flowSizeOut">—</dd></div>
+            <div><dt>Position size</dt><dd id="flowSizeOut">Awaiting inputs</dd></div>
             <div><dt>Modeled loss at stop</dt><dd id="flowLossOut">—</dd></div>
             <div><dt>Potential net reward</dt><dd id="flowRewardOut">—</dd></div>
           </dl>
-          <p id="flowSizeStatus" class="micro-note" role="status"></p>
+          <div id="flowExecution" class="flow-execution" hidden>
+            <p id="flowContract"></p><p id="flowAppliedStop"></p><p id="flowExposure"></p><p id="flowPostStop"></p><p id="flowTargetNote"></p>
+          </div>
           <p id="flowGoalStatus" class="micro-note"></p>
         </section>
       </section>

@@ -31,7 +31,10 @@ test('entry, stop and target drive one native-size estimate and fees reduce rewa
  assert.equal(short.result.risk,27);
  assert.equal(short.reward,48);
  assert.equal(planSize({...base,dollars:20},levels,mes).result.quantity,undefined);
- assert.ok(planSize(base,{...levels,target:7390},mes).issue);
+ const badTarget=planSize(base,{...levels,target:7390},mes);
+ assert.equal(badTarget.result.quantity,1);
+ assert.ok(badTarget.targetIssue);
+ assert.equal(planSize(base,{...levels,target:undefined},mes).result.quantity,1);
 });
 test('individual compound selections carry modeled risk, not the whole drawdown',()=>{
  const [choice]=sheetChoices({sheets:[{name:'Normal 2',values:{sheetLosses:'5',sheetKeep:'50'},accounts:[
@@ -40,4 +43,33 @@ test('individual compound selections carry modeled risk, not the whole drawdown'
  ]}]});
  assert.deepEqual(choice,{label:'Normal 2 · Example',equity:500,room:10,goal:20,dollars:1});
  assert.equal(sheetChoices({sheets:[{values:{compoundMode:'vest'},accounts:[]}]}).length,0);
+});
+
+test('the screenshot short is blocked with a specific stop correction',()=>{
+ const blocked=planSize({type:'perp',equity:10000,room:400,dollars:40},
+  {entry:27407,stop:27288,target:27012.25,direction:'short'},DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq'));
+ assert.equal(blocked.cap,40);
+ assert.equal(blocked.state,'stop');
+ assert.match(blocked.issue,/above your 27,407 entry/);
+ assert.match(blocked.issue,/27,288/);
+ assert.equal(blocked.result,undefined);
+});
+test('perps use native increments and estimate margin without increasing stop risk',()=>{
+ const perp=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq');
+ const input={type:'perp',equity:10000,room:400,dollars:40,leverage:5};
+ const setup={entry:27407,stop:27526,target:27012.25,direction:'short'};
+ const sized=planSize(input,setup,perp);
+ assert.equal(sized.result.quantity,0.33);
+ assert.ok(sized.result.risk<=40);
+ assert.equal(sized.margin,sized.result.notionalUSD/5);
+ assert.equal(planSize(input,setup,mes).state,'instrument');
+});
+test('personal cash buying power can be tighter than the stop-risk budget',()=>{
+ const stock=DEFAULT_INSTRUMENTS.find(s=>s.id==='c-stock');
+ const sized=planSize({type:'personal',equity:1000,room:300,dollars:50,buyingPower:300},
+  {entry:100,stop:95,target:110},stock);
+ assert.equal(sized.result.quantity,3);
+ assert.equal(sized.result.risk,15);
+ assert.equal(sized.balance,300);
+ assert.equal(sized.result.notionalUSD,300);
 });

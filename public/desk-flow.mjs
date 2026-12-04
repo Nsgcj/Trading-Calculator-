@@ -16,19 +16,40 @@ const currentInstrument = () => instrument?.id === instrumentChoice.value ? inst
 
 function renderSize() {
   const fields = {type:$('flowType').value,equity:read('flowEquity'),room:read('flowRoom'),percent:read('flowPct'),
-    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty')};
+    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),leverage:read('flowLeverage'),buyingPower:read('flowCash')};
   const levels = {entry:read('rrEntry'),stop:read('rrStop'),target:read('rrTarget'),direction:$('rrSide').value};
   const instrument = currentInstrument();
   const report = planSize(fields,levels,instrument,{slippageTicks:read('flowSlip'),spreadTicks:read('flowSpread'),feePerUnit:read('flowFee')});
   const result = pending ? undefined : report.result;
+  const badge=$('flowTicketStatus');
+  const blocked=report.state==='blocked'||report.state==='instrument'||report.state==='stop';
+  const sized=Number.isFinite(result?.quantity);
+  badge.dataset.state=report.state??'inputs';
+  badge.textContent=pending?'Checking specs':report.state==='stop'?'Fix stop':sized?'Size estimated':blocked?'No trade':'Needs inputs';
+  $('flowLeverageField').hidden=fields.type!=='perp';
+  $('flowCashField').hidden=fields.type!=='personal';
+  $('flowStyleHelp').textContent={
+    prop:'Uses your selected contract or lot increment and the loss and quantity limits you enter. Add any firm-specific daily or position cap.',
+    perp:'Models the selected venue’s native units and minimum. Leverage only affects the estimated margin, not the loss at the stop.',
+    personal:'Sizes shares, lots or units from the chosen instrument. For shares and spot, buying power also caps the size.',
+  }[fields.type]??'';
   $('flowRiskOut').textContent=money(report.cap);
-  $('flowSizeOut').textContent=Number.isFinite(result?.quantity) ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity) : '—';
+  $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity) : report.state==='stop'?'Fix stop':blocked?'No trade':'Awaiting inputs';
   $('flowLossOut').textContent=money(result?.risk);
-  $('flowRewardOut').textContent=money(report.reward === undefined || pending ? NaN : report.reward);
+  $('flowRewardOut').textContent=sized&&Number.isFinite(report.reward)?money(report.reward):sized?'Enter valid target':'—';
+  $('flowFixStop').hidden=report.state!=='stop';
   $('flowSizeStatus').textContent=report.issue || (pending ? 'Refreshing contract specifications…' :
-    result?.errors?.join(' ') || 'Planning estimate only. Verify your account limits, fees and contract specs before trading.');
-  const warning = result?.warnings?.find(message=>/specification NOT verified/.test(message));
+    result?.errors?.join(' ') || 'Planning estimate. Check your account and contract rules before trading.');
+  if (Number.isFinite(result?.minimumUnitRisk)) $('flowSizeStatus').textContent += ' Minimum order risk at this stop: '+money(result.minimumUnitRisk)+'.';
+  const warning=result?.warnings?.find(message=>/specification NOT verified/.test(message));
   if (warning && !result?.errors?.length) $('flowSizeStatus').textContent += ' '+warning;
+  $('flowExecution').hidden=!sized;
+  $('flowContract').textContent=sized ? (report.side==='short'?'Short ':'Long ')+instrument.symbol+' · minimum '+fmt(Number(instrument.minQuantity),12)+' · increment '+fmt(Number(instrument.quantityStep),12)+' '+instrument.unit : '';
+  $('flowAppliedStop').textContent=sized ? 'Modeled stop: '+fmt(result.stop,10)+' · risk per '+quantityUnit(instrument.unit,1)+': '+money(result.perUnitLoss) : '';
+  $('flowExposure').textContent=sized&&Number.isFinite(result.notionalUSD)?'Position value: '+money(result.notionalUSD)+
+    (Number.isFinite(report.margin)?' · estimated initial margin: '+money(report.margin):fields.type==='perp'?' · enter leverage to estimate initial margin':''):'';
+  $('flowPostStop').textContent=sized?'Drawdown room after this modeled loss: '+money(result.reservePostStop)+'.':'';
+  $('flowTargetNote').textContent=sized&&report.targetIssue ? report.targetIssue+' Size still uses your entry and stop.' : '';
   $('flowGoalStatus').textContent=Number.isFinite(report.goal) ? 'Account profit goal: '+money(report.goal)+'. This does not increase the trade risk cap.' : '';
 }
 
@@ -62,6 +83,7 @@ window.addEventListener('riskdesk:instrument-changed',event=>{({instrument,pendi
 $('universal-size').addEventListener('input',renderSize);
 $('rrForm').addEventListener('input',renderSize);
 $('rrClear').addEventListener('click',()=>queueMicrotask(renderSize));
+$('flowFixStop').addEventListener('click',()=>{ $('risk-reward').open=true; $('rrStop').focus({preventScroll:true}); });
 $('flowUseLevels').addEventListener('click',()=>{$('flowType').focus();$('universal-size').scrollIntoView({block:'start'});});
 sheet.addEventListener('change',()=>{$('flowUseSheet').disabled=sheet.value==='';});
 $('flowUseSheet').addEventListener('click',()=>{
