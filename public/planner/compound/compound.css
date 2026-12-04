@@ -133,3 +133,35 @@
 
 #oddsForm .copy-button { margin-top: 10px; min-height: 44px; }
 #oddsResults .table-wrap { margin: 8px 0; }
+
+.compound-horizon-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--teal);
+  font-weight: 700;
+}
+.compound-horizons { margin-top: 20px; scroll-margin-top: 14px; }
+.compound-horizons > h2 { margin: 0 0 8px; }
+.compound-horizon-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.compound-horizon-card {
+  min-width: 0;
+  background: #101c2a;
+  border: 1px solid #304557;
+  border-radius: 8px;
+  padding: 12px;
+}
+.compound-horizon-card h3 { margin: 0 0 8px; font-size: 14px; }
+.compound-horizon-card .hedge-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.compound-horizon-card .hedge-metrics dd { overflow-wrap: anywhere; }
+.compound-horizon-matrix .compound-table { min-width: 535px; }
+.compound-horizon-matrix .compound-table td { white-space: pre-line; line-height: 1.6; }
+.compound-horizon-matrix .compound-table th { white-space: normal; }
+@media (max-width: 760px) {
+  .compound-horizon-cards { grid-template-columns: 1fr; }
+}
