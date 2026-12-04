@@ -33,6 +33,7 @@
       <div class="hedge-heading">
         <h1>Compound Calculator</h1>
         <p>See your dollar risk and profit milestones without entering trade history. Save separate sheets for any mix of accounts.</p>
+        <a href="#compoundOdds" class="compound-horizon-link">Jump to the 30 / 60 / 90 day sheet ↓</a>
       </div>
 
       <section class="panel compound-sheets" aria-label="Saved compound sheets">
@@ -174,15 +175,19 @@
           <p id="scenarioNotice" class="hedge-help" role="status"></p>
           <p id="zoneSendNotice" class="hedge-help" role="status"></p>
           <p id="compoundStatus" class="status-message hedge-status" role="status">Choose your accounts and goal to start the plan.</p>
-          <details id="compoundOdds" class="compound-risk-details">
-            <summary>Compare goal odds by deadline</summary>
-            <p class="hedge-help">Hypothetical only. Replace the example win rate, winner size, and pace with your own assumptions. No orders are placed.</p>
+          <div id="compoundResults" class="hedge-results" hidden></div>
+        </section>
+      </div>
+
+      <section class="panel compound-horizons" id="compoundOdds" aria-labelledby="compoundHorizonsTitle">
+            <h2 id="compoundHorizonsTitle">30 / 60 / 90 Day Compound Sheet</h2>
+            <p class="hedge-help">See your booked progress and required pace at each checkpoint. Enter your own assumptions to run all nine hypothetical risk scenarios. Nothing here is a forecast, recommendation, or payout guarantee.</p>
             <form id="oddsForm" novalidate>
               <div class="hedge-fields">
                 <label class="field">Account<select id="oddsAccount"></select></label>
-                <label class="field">Win rate (%)<input id="oddsWin" type="number" min="0" max="100" step="any" value="50"></label>
-                <label class="field">Net winner in R<input id="oddsReward" type="number" min="0.01" max="100" step="any" value="1.5"></label>
-                <label class="field">Trades per week<input id="oddsPace" type="number" min="1" max="21" value="5"></label>
+                <label class="field">Win rate (%)<input id="oddsWin" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+                <label class="field">Net winner in R<input id="oddsReward" type="number" min="0.01" max="100" step="any" inputmode="decimal"></label>
+                <label class="field">Trades per week<input id="oddsPace" type="number" min="1" max="21" step="1" inputmode="numeric"></label>
                 <label class="field">Minimum chance of staying active (%)<input id="oddsSurvival" type="number" min="0" max="100" step="any" value="90"></label>
                 <label class="field">Stop modeling at this remaining drawdown ($)<input id="oddsCutoff" type="number" min="0" step="any" value="0"></label>
               </div>
@@ -199,11 +204,9 @@
               <button class="copy-button" type="submit">Run hypothetical comparison</button>
             </form>
             <p id="oddsNotice" class="hedge-help" role="status"></p>
+            <div id="compoundHorizonCheckpoints"></div>
             <div id="oddsResults"></div>
-          </details>
-          <div id="compoundResults" class="hedge-results" hidden></div>
-        </section>
-      </div>
+      </section>
 
       <template id="compoundIndividualTemplate">
         <section class="compound-account" data-compound-account>

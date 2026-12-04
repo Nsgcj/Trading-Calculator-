@@ -32,3 +32,22 @@ test('payout comparison accounts for both the gross split and a retained buffer'
  assert.equal(profitNeeded({room:10,goal:95,earned:0,split:.95,reserve:10}),100);
  assert.equal(profitNeeded({room:10,goal:100,earned:20}),80);
 });
+
+test('touching the goal before a deadline includes paths that give it back',()=>{
+ const out=modelCompoundOdds({...example,pace:2,goal:1,survival:0});
+ const row=out.windows[0].rows.find(row=>row.label==='Normal 2');
+ assert.equal(row.active,1);
+ assert.equal(row.joint,.25);
+ assert.equal(row.hit,.5);
+ assert.ok(out.windows.find(w=>w.days===90).rows[4].hit>=row.hit);
+});
+
+test('all nine compare at 30, 60, and 90 days and invalid minimum-size scenarios are excluded',()=>{
+ const out=modelCompoundOdds({...example, minimum: 1.5, pace: 5});
+ const compare=out.windows.filter(w=>[30,60,90].includes(w.days));
+ assert.deepEqual(compare.map(w=>w.trades),[21,42,64]);
+ assert.ok(compare.every(w=>w.rows.length===9));
+ assert.ok(compare.every(w=>w.rows[0].blocked && w.rows[0].active===null));
+ assert.ok(compare.every(w=>!w.best || w.best.risk>=1.5));
+ assert.equal(modelCompoundOdds({...example,minimum:-1}),null);
+});

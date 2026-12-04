@@ -1,4 +1,4 @@
-import { modelCompoundOdds, profitNeeded } from '../../compound-odds.mjs';
+import { compoundHorizonDays, modelCompoundOdds, profitNeeded } from '../../compound-odds.mjs';
 import { batchFamily, indexCompoundBatches } from '../../compound-batches.mjs';
 import { writeZoneHandoff } from '../../compound-zone.mjs';
 import { compoundPresets, computeSheet } from '../../compound-sheet.mjs';
@@ -302,15 +302,17 @@ function todayOddsAccounts() {
     name:rowField(row,'name').value.trim() || `Account ${index + 1}`,
     room:number(rowField(row,'room')), goal:number(rowField(row,'target')),
     earned:number(rowField(row,'earned')) ?? 0,
+    minimum:number(rowField(row,'minimum')),
   }));
 }
 let oddsSnapshot = '';
 function resetOdds(message='') {
   field('oddsResults').replaceChildren();
   field('oddsNotice').textContent = message;
+  drawHorizonCheckpoints();
 }
 function syncOdds() {
-  const input = JSON.stringify([todayOddsAccounts(), read('sheetLosses')]);
+  const input = JSON.stringify([activeSheet().id, todayOddsAccounts(), read('sheetLosses')]);
   if (input === oddsSnapshot) return;
   oddsSnapshot = input;
   const picker=field('oddsAccount'), selected=picker.value;
@@ -620,43 +622,77 @@ field('makeScenarios').addEventListener('click', () => {
   field('compoundResultsTitle').focus();
 });
 const showOdds = (p) => p > 0 && p < .0001 ? '<0.01%' : percentage(p);
+
+function horizonTarget() {
+  const account=todayOddsAccounts()[Number(field('oddsAccount').value)];
+  return {account, target:profitNeeded({
+    ...account, split:read('oddsSplit')/100, reserve:read('oddsReserve')??0, cutoff:read('oddsCutoff'),
+  })};
+}
+function drawHorizonCheckpoints(report) {
+  const {account,target}=horizonTarget();
+  const checkpoints=element('div','','compound-horizon-cards');
+  const pace=read('oddsPace');
+  for (const days of compoundHorizonDays) {
+    const trades=Number.isInteger(pace)&&pace>=1&&pace<=21 ? Math.floor(days*pace/7) : null;
+    const card=element('article','','compound-horizon-card');
+    card.append(element('h3',days+' days'),metrics([
+      ['Booked P&L entered',account?.goal > 0 ? usd(account.earned) : '—'],
+      ['Additional profit needed',usd(target)],
+      ['Required per calendar day',usd(target === null ? null : target/days)],
+      ['Planned trades',trades === null ? '—' : String(trades)],
+      ['Required average per trade',usd(target !== null && trades > 0 ? target/trades : null)],
+    ]));
+    checkpoints.append(card);
+  }
+  const outlet=field('compoundHorizonCheckpoints');
+  outlet.replaceChildren(checkpoints);
+  if (!report) return;
+  const windows=report.windows.filter(window=>compoundHorizonDays.includes(window.days));
+  const sheetLabel=activeSheet().batch?.label;
+  const compare=table('All nine risk scenarios at 30, 60, and 90 days',
+    ['Scenario · starting risk',...windows.map(window=>window.days+' days')],windows[0].rows.map((row,index)=>[
+      row.label+(row.label===sheetLabel?' (this sheet)':'')+' · '+usd(row.risk),
+      ...windows.map(window=>{
+        const result=window.rows[index];
+        if(result.blocked) return 'Starting risk below minimum or zero';
+        return [
+          'Goal + active: '+showOdds(result.joint), 'Touched goal: '+showOdds(result.hit),
+          'Still active: '+showOdds(result.active),
+          'Minimum wins: '+(result.need===null ? 'Unreachable' : result.need+' / '+window.trades),
+        ].join('\n');
+      }),
+    ]));
+  compare.classList.add('compound-horizon-matrix');
+  outlet.append(compare);
+}
 field('oddsForm').addEventListener('input', ()=>resetOdds('Run the comparison to apply your new assumptions.'));
 field('oddsForm').addEventListener('submit', event=>{
   event.preventDefault();
-  const account=todayOddsAccounts()[Number(field('oddsAccount').value)];
-  const split=read('oddsSplit')/100, reserve=read('oddsReserve')??0;
-  const target=profitNeeded({...account, split, reserve, cutoff:read('oddsCutoff')});
+  const {account,target}=horizonTarget();
   if (target === null) {resetOdds('Enter valid drawdown, profit goal and payout settings for this account.');return;}
   if (target === 0) {resetOdds('The entered goal already fits your modeled profit and reserve. Check eligibility and actual balance before claiming.');return;}
   const report=modelCompoundOdds({
     room:account.room,goal:target,win:read('oddsWin')/100,reward:read('oddsReward'),pace:read('oddsPace'),
-    streak:read('sheetLosses'),cutoff:read('oddsCutoff'),survival:read('oddsSurvival')/100,
+    streak:read('sheetLosses'),cutoff:read('oddsCutoff'),survival:read('oddsSurvival')/100, minimum:account.minimum,
     capStyle:field('oddsStyle').value,customDays:read('oddsCustom'),
   });
-  if (!report) {resetOdds('Check the inputs. Pace is 1–21 trades per week; the stop threshold must be below current drawdown.');return;}
+  if (!report) {resetOdds('Enter win rate, net winner in R, and a pace of 1–21 trades per week. The stop threshold must be below current drawdown.');return;}
   const targetText=`${account.name}: ${usd(target)} additional trading profit needed under these assumptions. `
     + 'Staying active means never reaching the drawdown cutoff in this model. No withdrawals until the deadline.';
   field('oddsNotice').textContent=targetText;
-  const output=field('oddsResults');
-  const summary=table('Best modeled fit at each deadline', ['Days','Trades','Required avg per trade','Risk sheet','Goal + active','Still active'], report.windows.map(w=>[
-    String(w.days),String(w.trades),usd(w.requiredAverage),w.best? w.best.label+' · '+usd(w.best.risk):'No fit',
-    w.best?showOdds(w.best.joint):'—',w.best?showOdds(w.best.active):'—',
-  ]));
-  const details=element('details','','compound-risk-details');
-  const picker=element('select'); picker.setAttribute('aria-label','Deadline for all nine scenarios');
-  picker.append(...report.windows.map(w=>new Option(`${w.days} days`,String(w.days))));
-  picker.value='30';
-  const detailOutput=element('div');
-  const draw=()=>{
-    const w=report.windows.find(row=>String(row.days)===picker.value);
-    detailOutput.replaceChildren(table('Compare all nine at '+w.days+' days', ['Risk sheet','Starting loss per trade','Wins needed¹','Goal + active','Still active'], w.rows.map(row=>[
-      row.label,usd(row.risk),row.need===null?'Unreachable':`${row.need} of ${w.trades}`,showOdds(row.joint),showOdds(row.active),
+  drawHorizonCheckpoints(report);
+  const methodology=element('p',
+    'Required pace divides additional profit by days or planned trades. Planned trades = floor(days × trades/week ÷ 7). For each risk scenario, a win returns starting risk × net winner in R; a loss uses the full risk. Percentage mode instead recalculates risk as the same share of remaining drawdown. Goal + active means the profit goal is still met at the deadline without hitting the cutoff; touched goal counts reaching it any time before the deadline, even if it is lost later. Minimum wins is closing math only and does not guarantee a path avoids the cutoff. Risk is rounded down to cents.', 'hedge-help');
+  const limits=element('p',
+    'These are model probabilities, not real odds or payout eligibility. Trades are independent with a fixed win rate, one net winner size and one full-risk loss, no extra slippage, and a fixed floor. The smallest modeled order is checked at the start only, not after every trade. Trailing floors and changing market conditions are not modeled.', 'hedge-help');
+  const extra=element('details','','compound-risk-details');
+  extra.append(element('summary','Other deadlines and threshold comparison'),table(
+    'Highest modeled goal rate among the nine above your active threshold',
+    ['Days','Trades','Required avg per trade','Risk sheet','Goal + active','Still active'],report.windows.map(w=>[
+      String(w.days),String(w.trades),usd(w.requiredAverage),w.best ? w.best.label+' · '+usd(w.best.risk) : 'No fit',
+      w.best ? showOdds(w.best.joint) : '—',w.best ? showOdds(w.best.active) : '—',
     ])));
-  };
-  picker.addEventListener('change',draw); draw();
-  details.append(element('summary','See all nine at one deadline'),picker,detailOutput,
-    element('p','¹ Minimum wins by closing math only. Some sequences still hit the floor first.','hedge-help'));
-  output.replaceChildren(summary,details,element('p',
-    'These are model probabilities, not real odds or payout eligibility. Trades are independent with one fixed net winner size and one full-risk loss, no extra slippage, and a fixed floor. Trailing floors and changing market conditions are not modeled. In percentage mode, shrinking size can make paper survival look better than real trading; enter a practical cutoff.', 'hedge-help'));
+  field('oddsResults').replaceChildren(methodology,limits,extra);
 });
 loadSheet();
