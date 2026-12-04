@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="./planner/planner.css" />
   <link rel="stylesheet" href="./quick-size.css" />
   <link rel="stylesheet" href="./risk-reward.css" />
+  <link rel="stylesheet" href="./desk-flow.css" />
   <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./desk-flow.mjs"></script>
   <script type="module" src="./risk-reward-app.mjs"></script>
   <script type="module" src="./account-callback.mjs"></script>
   <script type="module" src="./account-sync.mjs"></script>
@@ -17,53 +19,36 @@
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="Risk Desk home"><span class="brand-icon">C<span class="corner">M</span></span><span><strong>CHICKEN MAN</strong><small>RISK DESK <span class="edition">/ 01</span></small></span></a>
-      <nav class="desk-nav" aria-label="Main navigation"><a class="primary-planner-link" href="./guide/zones/">Zone Planner</a><a href="./guide/review/">Trade Reviewer</a><span data-riskdesk-sync="planner"></span><details class="other-tools"><summary>Other tools</summary><div><a href="./" aria-current="page">Risk Calculator</a><a href="./guide/">Full SOP Guide</a><a href="./planner/">Trade Planner</a><a href="./planner/stack/">Stack Planner</a><a href="./planner/vest/">Vest Accounts</a><a href="./planner/compound/">Compound Calculator</a></div></details></nav>
-      <div class="topbar-actions"><span class="pill muted">LOCAL-FIRST</span><button type="button" id="resetBtn" class="text-button" title="Restore the original demo settings">Reset demo</button></div>
+      <nav class="desk-nav" aria-label="Main navigation"><a class="primary-planner-link" href="./" aria-current="page">Risk &amp; Position Size</a><a href="./guide/">SOP Guide</a></nav>
+      <div class="topbar-actions"><span class="pill muted">LOCAL-FIRST</span></div>
     </header>
 
     <main>
-      <div class="hero">
-        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick $ to Size <span aria-hidden="true">↓</span></a> <a class="quick-shortcut" href="#risk-reward">Risk/Reward <span aria-hidden="true">↓</span></a></div>
-        <div class="hero-guide"><span>01 / THE OPERATING RULE</span><p>Define the structural stop → calculate your permitted loss → round quantity <b>down</b> to the platform's unit step.</p><small>If the minimum order is too large, the correct position is <b>NO TRADE</b>.</small></div>
-      </div>
-
-      <details id="quick-size" class="panel quick-size">
-        <summary class="quick-heading">
-          <h2>Quick $ to Size</h2>
-        </summary>
-        <div class="quick-content">
-          <div class="quick-controls">
-            <div class="field"><label for="quickAccount">Account profile</label><select id="quickAccount"></select></div>
-            <div class="field"><label for="quickInstrument">Instrument</label><select id="quickInstrument"></select></div>
-            <div class="field"><label for="quickRiskMode">Risk mode</label><select id="quickRiskMode"></select></div>
-            <div class="field"><label for="quickStopUnit">Stop unit</label><select id="quickStopUnit"><option value="points">Points</option><option value="ticks">Ticks</option><option value="pips">Pips</option></select></div>
-            <div class="field" data-quick-single><label for="quickDollars">Max loss at stop <span>USD</span></label><input id="quickDollars" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 1.00" aria-describedby="quickDollarHelp" /><small class="quick-help" id="quickDollarHelp">Risk dollars, not margin or order value.</small></div>
-            <div class="field" data-quick-single><label for="quickDistance">Stop distance</label><input id="quickDistance" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" /></div>
-            <div class="field" data-quick-grid hidden><label for="quickBasis">Compare allowances by</label><select id="quickBasis" aria-describedby="quickBasisHelp"><option value="drawdown">Remaining drawdown</option><option value="capital">Percentage of equity</option></select><small class="quick-help" id="quickBasisHelp">Usable drawdown caps each allowance before risk mode.</small></div>
-            <div class="field" data-quick-grid hidden><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
-            <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
-          </div>
-          <div id="quickDollarResult" class="quick-selection" aria-live="polite"></div>
-          <button id="quickView" type="button" class="quick-copy quick-switch" aria-pressed="false">Compare sizes across stops</button>
-          <div id="quickGridView" hidden>
-          <p id="quickEarly" class="quick-status"></p>
-          <p id="quickStatus" class="quick-status" role="status"></p>
-          <div id="quickGrid" class="quick-grid" role="region" aria-label="Position sizes by stop distance" tabindex="0"></div>
-          <div id="quickSelection" class="quick-selection" aria-live="polite"></div>
-          <details id="quickComparison" class="quick-comparison">
-            <summary>Compare another account size</summary>
-            <div class="quick-comparison-fields">
-              <div class="field"><label for="quickEquity">Scenario equity <span>USD</span></label><input id="quickEquity" type="number" min="0" step="any" inputmode="decimal" /></div>
-              <div class="field"><label for="quickDrawdown">Scenario usable drawdown <span>USD</span></label><input id="quickDrawdown" type="number" min="0" step="any" inputmode="decimal" /></div>
-            </div>
-            <p class="quick-help">Usable drawdown is the room above the failure floor after reserve. Scenario rows use the selected account’s daily loss and quantity limits.</p>
-          </details>
-          </div>
+      <header class="flow-intro">
+        <div class="eyebrow"><span class="teal-point"></span> PLAN FIRST. THEN SIZE.</div>
+        <h1>Risk &amp; Position Size</h1>
+        <p>Pick the trade you’re planning, check the reward, then decide how much to risk.</p>
+        <nav class="flow-shortcuts" aria-label="Desk steps"><a href="#trade-planner">Plan the trade</a><a href="#risk-reward">Risk/Reward</a><a href="#universal-size">Dollar Risk &amp; Size</a></nav>
+      </header>
+      <section class="panel desk-step" id="trade-planner" aria-labelledby="flowPlanTitle">
+        <div class="section-kicker">STEP 1</div>
+        <h2 id="flowPlanTitle">Trade Planner</h2>
+        <p>Choose what, when, and how before picking your dollar risk.</p>
+        <div class="flow-fields">
+                      <div class="field"><label for="quickInstrument">Instrument</label><select id="quickInstrument"></select></div>
+          <div class="field"><label for="flowSession">Session / window</label><select id="flowSession"><option value="">Choose a session</option></select></div>
+          <div class="field"><label for="flowPlay">Play to watch</label><select id="flowPlay"><option value="">Choose a session first</option></select></div>
         </div>
-      </details>
-
-      <details id="risk-reward" class="panel quick-size">
-        <summary class="quick-heading"><h2>Risk/Reward Calculator</h2></summary>
+        <p class="micro-note" id="flowSessionHint" role="status"></p>
+        <p class="micro-note" id="flowPlayHint" role="status"></p>
+        <div class="flow-shortcuts"><a href="#risk-reward">Continue to risk and size ↓</a><a href="./planner/">Session clock &amp; playbook</a><a href="./guide/zones/">Mark chart zones</a></div>
+      </section>
+      <section class="desk-risk" aria-labelledby="flowRiskTitle">
+        <div class="section-kicker">STEP 2</div>
+        <h2 id="flowRiskTitle">Risk allocation &amp; position size</h2>
+        <p class="flow-note">Loss at the stop is your dollar risk. Available drawdown is the account’s room, not the amount to risk on one trade.</p>
+      <details id="risk-reward" class="panel quick-size" open>
+        <summary class="quick-heading"><h3>Trade prices &amp; Risk/Reward</h3></summary>
         <div class="quick-content">
           <form id="rrForm" autocomplete="off">
             <div class="rr-fields">
@@ -81,8 +66,87 @@
               </dl>
             </div>
             <p class="quick-help">Distances are in price units, not account dollars. A ratio of 1 : 2 (2R) means twice the potential reward as risk, before fees and slippage.</p>
+            <button id="flowUseLevels" type="button" class="quick-copy">Continue to dollar risk</button>
             <button id="rrClear" type="button" class="quick-copy">Clear prices</button>
           </form>
+        </div>
+      </details>
+
+        <section id="universal-size" class="panel desk-step" aria-labelledby="flowSizeTitle">
+          <h3 id="flowSizeTitle">Dollar Risk &amp; Size</h3>
+          <div class="flow-fields">
+            <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
+            <div class="field"><label for="flowEquity">Current equity (USD)</label><input id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">How much more you can lose before your account or personal limit.</small></div>
+            <div class="field"><label for="flowPct">Risk (% of equity)</label><input id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowDollars">Risk cap (USD)</label><input id="flowDollars" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
+          </div>
+          <p class="micro-note">Enter a percentage or a dollar cap. If you enter both, the lower amount applies, and sizing can never exceed remaining drawdown.</p>
+          <details class="flow-optional"><summary>Daily loss limit, size cap &amp; execution costs</summary>
+            <div class="flow-fields">
+              <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowMaxQty">Maximum quantity (native units)</label><input id="flowMaxQty" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowSlip">Slippage (ticks)</label><input id="flowSlip" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowSpread">Spread (ticks)</label><input id="flowSpread" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowFee">Round-trip fee per unit (USD)</label><input id="flowFee" type="number" min="0" step="any" inputmode="decimal"></div>
+            </div>
+          </details>
+          <details class="flow-optional"><summary>Use a saved Compound sheet</summary>
+            <div class="flow-fields"><div class="field"><label for="flowSheet">Sheet &amp; account</label><select id="flowSheet"><option value="">Choose a saved sheet</option></select></div></div>
+            <button id="flowUseSheet" type="button" class="quick-copy" disabled>Use this sheet’s numbers</button>
+            <a href="./planner/compound/" class="link-button">Open all Compound Sheets</a>
+            <p class="micro-note" id="flowSheetNotice" role="status"></p>
+          </details>
+          <dl class="rr-result flow-output" aria-label="Trade sizing result">
+            <div><dt>Effective risk cap</dt><dd id="flowRiskOut">—</dd></div>
+            <div><dt>Position size</dt><dd id="flowSizeOut">—</dd></div>
+            <div><dt>Modeled loss at stop</dt><dd id="flowLossOut">—</dd></div>
+            <div><dt>Potential net reward</dt><dd id="flowRewardOut">—</dd></div>
+          </dl>
+          <p id="flowSizeStatus" class="micro-note" role="status"></p>
+          <p id="flowGoalStatus" class="micro-note"></p>
+        </section>
+      </section>
+      <details id="desk-settings" class="panel flow-settings">
+        <summary>Accounts, presets &amp; advanced sizing</summary>
+        <div class="flow-shortcuts">
+          <a href="./planner/compound/">Compound sheets</a><a href="./planner/vest/">Vest accounts</a><a href="./planner/stack/">Stack Planner</a><a href="./guide/review/">Trade Reviewer</a><span data-riskdesk-sync="planner"></span><button type="button" id="resetBtn" class="text-button" title="Restore the original demo settings">Reset demo</button>
+        </div>
+        <nav class="flow-shortcuts" aria-label="Advanced sizing shortcuts"><a href="#quick-size">Original Quick $ to Size</a></nav>
+      <details id="quick-size" class="panel quick-size">
+        <summary class="quick-heading">
+          <h3>Saved profiles &amp; original Quick $ to Size</h3>
+        </summary>
+        <div class="quick-content">
+          <div class="quick-controls">
+            <div class="field"><label for="quickAccount">Size for this account</label><select id="quickAccount"></select></div>
+
+            <div class="field"><label for="quickRiskMode">Risk mode</label><select id="quickRiskMode"></select></div>
+            <div class="field"><label for="quickStopUnit">Stop unit</label><select id="quickStopUnit"><option value="points">Points</option><option value="ticks">Ticks</option><option value="pips">Pips</option></select></div>
+            <div class="field" data-quick-single><label for="quickDollars">Dollar risk at stop <span>USD</span></label><input id="quickDollars" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 1.00" aria-describedby="quickDollarHelp" /><small class="quick-help" id="quickDollarHelp">Risk dollars, not margin or order value.</small></div>
+            <div class="field" data-quick-single><label for="quickDistance">Stop distance</label><input id="quickDistance" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" /></div>
+            <div class="field" data-quick-grid hidden><label for="quickBasis">Compare allowances by</label><select id="quickBasis" aria-describedby="quickBasisHelp"><option value="drawdown">Remaining drawdown</option><option value="capital">Percentage of equity</option></select><small class="quick-help" id="quickBasisHelp">Usable drawdown caps each allowance before risk mode.</small></div>
+            <div class="field" data-quick-grid hidden><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
+            <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
+          </div>
+          <p class="micro-note" id="flowBudgetStatus" role="status"></p>
+          <div id="quickDollarResult" class="quick-selection" aria-live="polite"></div>
+          <button id="quickView" type="button" class="quick-copy quick-switch" aria-pressed="false">Compare sizes across stops</button>
+          <div id="quickGridView" hidden>
+          <p id="quickEarly" class="quick-status"></p>
+          <p id="quickStatus" class="quick-status" role="status"></p>
+          <div id="quickGrid" class="quick-grid" role="region" aria-label="Position sizes by stop distance" tabindex="0"></div>
+          <div id="quickSelection" class="quick-selection" aria-live="polite"></div>
+          <details id="quickComparison" class="quick-comparison">
+            <summary>Compare another account size</summary>
+            <div class="quick-comparison-fields">
+              <div class="field"><label for="quickEquity">Scenario equity <span>USD</span></label><input id="quickEquity" type="number" min="0" step="any" inputmode="decimal" /></div>
+              <div class="field"><label for="quickDrawdown">Scenario usable drawdown <span>USD</span></label><input id="quickDrawdown" type="number" min="0" step="any" inputmode="decimal" /></div>
+            </div>
+            <p class="quick-help">Usable drawdown is the room above the failure floor after reserve. Scenario rows use the selected account’s daily loss and quantity limits.</p>
+          </details>
+          </div>
         </div>
       </details>
 
@@ -252,6 +316,7 @@
           <p class="fine">Equivalents compare P&amp;L per price point, not available position increments, margin or execution compatibility.</p>
         </div>
       </section>
+      </details>
       <footer><div><strong>CHICKEN MAN / RISK DESK</strong> — Risk calculations, not trade signals or order execution. Model outputs are estimates, not guaranteed fills or account-rule compliance.</div><div>LOCAL DATA ONLY <span>·</span> V1.0</div></footer>
     </main>
   </div>
