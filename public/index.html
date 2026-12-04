@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./planner/planner.css" />
   <link rel="stylesheet" href="./quick-size.css" />
+  <link rel="stylesheet" href="./risk-reward.css" />
   <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./risk-reward-app.mjs"></script>
   <script type="module" src="./account-callback.mjs"></script>
   <script type="module" src="./account-sync.mjs"></script>
 </head><body>
@@ -21,7 +23,7 @@
 
     <main>
       <div class="hero">
-        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick $ to Size <span aria-hidden="true">↓</span></a></div>
+        <div><div class="eyebrow"><span class="teal-point"></span> RISK FIRST. SIZE SECOND.</div><h1>Trade the setup.<br/><em>Not the account.</em></h1><p>A professional sizing desk for different platforms, contracts and risk appetites. Enter a structural stop to size a trade, or enter a planned quantity to calculate a stop from your drawdown budget.</p><a class="quick-shortcut" href="./guide/zones/">Start with Zone Planner <span aria-hidden="true">→</span></a> <a class="quick-shortcut" href="#quick-size">Quick $ to Size <span aria-hidden="true">↓</span></a> <a class="quick-shortcut" href="#risk-reward">Risk/Reward <span aria-hidden="true">↓</span></a></div>
         <div class="hero-guide"><span>01 / THE OPERATING RULE</span><p>Define the structural stop → calculate your permitted loss → round quantity <b>down</b> to the platform's unit step.</p><small>If the minimum order is too large, the correct position is <b>NO TRADE</b>.</small></div>
       </div>
 
@@ -57,6 +59,30 @@
             <p class="quick-help">Usable drawdown is the room above the failure floor after reserve. Scenario rows use the selected account’s daily loss and quantity limits.</p>
           </details>
           </div>
+        </div>
+      </details>
+
+      <details id="risk-reward" class="panel quick-size">
+        <summary class="quick-heading"><h2>Risk/Reward Calculator</h2></summary>
+        <div class="quick-content">
+          <form id="rrForm" autocomplete="off">
+            <div class="rr-fields">
+              <div class="field"><label for="rrEntry">Entry price</label><input id="rrEntry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
+              <div class="field"><label for="rrStop">Stop price</label><input id="rrStop" type="number" step="any" inputmode="decimal" placeholder="e.g. 7395" /></div>
+              <div class="field"><label for="rrTarget">Target price</label><input id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
+              <div class="field"><label for="rrSide">Direction</label><select id="rrSide"><option value="auto">Auto</option><option value="long">Long</option><option value="short">Short</option></select></div>
+            </div>
+            <div aria-live="polite">
+              <p id="rrStatus" class="quick-status">Enter entry, stop, and target prices.</p>
+              <dl id="rrResult" class="rr-result" hidden>
+                <div><dt>Risk</dt><dd id="rrRisk"></dd></div>
+                <div><dt>Potential reward</dt><dd id="rrReward"></dd></div>
+                <div><dt>Risk : reward</dt><dd id="rrRatio"></dd></div>
+              </dl>
+            </div>
+            <p class="quick-help">Distances are in price units, not account dollars. A ratio of 1 : 2 (2R) means twice the potential reward as risk, before fees and slippage.</p>
+            <button id="rrClear" type="button" class="quick-copy">Clear prices</button>
+          </form>
         </div>
       </details>
 

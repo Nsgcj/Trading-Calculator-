@@ -1,0 +1,40 @@
+import { calculateRiskReward } from './risk-reward.mjs';
+
+const byId = id => document.getElementById(id);
+const section = byId('risk-reward');
+
+if (section) {
+  const input = id => {
+    const field = byId(id);
+    return field.validity.badInput ? NaN : field.value === '' ? undefined : field.valueAsNumber;
+  };
+  const format = value => Number(value.toPrecision(12)).toString();
+  const form = byId('rrForm');
+  const status = byId('rrStatus');
+  const result = byId('rrResult');
+  const render = () => {
+    const value = calculateRiskReward({
+      entry: input('rrEntry'), stop: input('rrStop'), target: input('rrTarget'),
+      direction: byId('rrSide').value,
+    });
+    const calculated = value.status === 'calculated';
+    result.hidden = !calculated;
+    status.dataset.state = value.status;
+    status.textContent = calculated
+      ? (value.side === 'long' ? 'Long setup' : 'Short setup')
+      : value.message;
+    if (!calculated) return;
+    byId('rrRisk').textContent = format(value.risk);
+    byId('rrReward').textContent = format(value.reward);
+    byId('rrRatio').textContent = '1 : ' + format(value.rMultiple);
+  };
+  form.addEventListener('input', render);
+  form.addEventListener('submit', event => event.preventDefault());
+  byId('rrClear').addEventListener('click', () => { form.reset(); render(); });
+  const open = () => { section.open = true; };
+  document.querySelector('a[href="#risk-reward"]')?.addEventListener('click', open);
+  const openHash = () => { if (window.location.hash === '#risk-reward') open(); };
+  window.addEventListener('hashchange', openHash);
+  openHash();
+  render();
+}
