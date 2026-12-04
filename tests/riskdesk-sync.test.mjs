@@ -52,7 +52,15 @@ test('disabled backend and preview origin never load auth or storage', async () 
   assert.equal((await off.handle(submit(payload(), {}, 'https://deploy-preview.example/.netlify/functions/riskdesk-sync'))).status, 503);
   const guard = harness({ getUser() { assert.fail('mis-scoped auth'); } });
   assert.equal((await guard.handle(new Request(endpoint.replace(home, 'https://wrong.example')))).status, 503);
-  assert.equal((await disabledEntrypoint(read())).status, 503);
+  // This assertion covers the disabled state even when CI inherits the production setting.
+  const prior = process.env.RISKDESK_SYNC_ENABLED;
+  try {
+    process.env.RISKDESK_SYNC_ENABLED = 'false';
+    assert.equal((await disabledEntrypoint(read())).status, 503);
+  } finally {
+    if (prior === undefined) delete process.env.RISKDESK_SYNC_ENABLED;
+    else process.env.RISKDESK_SYNC_ENABLED = prior;
+  }
 });
 test('authenticated users read and overwrite only their own documents with atomic revision matching', async () => {
   const { handle, switchUser, rows } = harness();
