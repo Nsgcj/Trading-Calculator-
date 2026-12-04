@@ -1,0 +1,18 @@
+.flow-intro{padding:clamp(1.4rem,4vw,3rem) 0 1.1rem}
+.flow-intro h1{font-size:clamp(2rem,5vw,3.5rem);margin:.2rem 0 .55rem}
+.flow-intro p,.desk-step p,.flow-note{color:var(--muted,#9dadc3);margin:.35rem 0 .85rem}
+.flow-shortcuts{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1rem;margin:.65rem 0;color:#9bdcd6}
+.flow-shortcuts a{color:inherit;text-underline-offset:.2em}
+.desk-step,.flow-settings{padding:1rem 1.2rem}
+.desk-step h2,.desk-risk h2{margin:.25rem 0}
+.flow-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.flow-fields select{width:100%;min-width:0}
+.desk-risk{margin:1.25rem 0}
+.desk-risk summary h3{margin:0}
+.flow-settings summary{cursor:pointer;font-weight:750}
+.flow-settings[open]>summary{margin-bottom:1rem}
+@media(max-width:635px){.flow-fields{grid-template-columns:1fr}.desk-step,.flow-settings{padding:1rem}.flow-shortcuts{row-gap:.65rem}}
+.desk-risk>.panel{margin:.65rem 0}
+.flow-optional{margin:.85rem 0}
+.flow-optional summary{cursor:pointer;margin-bottom:.5rem;color:#aadbd5}
+.flow-output{margin-top:1rem}

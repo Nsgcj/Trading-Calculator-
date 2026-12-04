@@ -488,6 +488,7 @@ function refresh(){
  renderContest(getContestStatus(PHIDIAS_ADVENT_2026.id,now),now);
  renderSummary(r);renderTicket(r);renderModes(now);renderUnits(r);
  quickSize.render({...inputs,specPending:Boolean(specRequest)},state.mode);
+ window.dispatchEvent(new CustomEvent('riskdesk:instrument-changed',{detail:{instrument:inputs.instrument,pending:Boolean(specRequest)}}));
 }
 function updateAccount(event){
  const account=selectedAccount();
@@ -661,6 +662,7 @@ function init(){
   else renderContest(contest,now);
  },1000);
 }
+window.addEventListener('riskdesk:request-instrument',()=>window.dispatchEvent(new CustomEvent('riskdesk:instrument-changed',{detail:{instrument:selectedInstrument(),pending:Boolean(specRequest)}})));
 if(!state.quickSize || typeof state.quickSize!=='object' || Array.isArray(state.quickSize)) state.quickSize={};
 const quickSize=createQuickSize({
  settings:state.quickSize,
