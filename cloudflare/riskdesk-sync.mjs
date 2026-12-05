@@ -16,7 +16,9 @@ export function createWorker({ fetchIdentity = fetch, openDatabase = connect } =
           if (!isJWT(token)) return null;
           const result = await fetchIdentity(IDENTITY_USER, {
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-            redirect: 'error',
+            // Workers rejects redirect:'error' at runtime on older compatibility dates.
+            // Never follow redirects from the pinned Identity endpoint; !result.ok rejects 3xx.
+            redirect: 'manual',
             cache: 'no-store',
             signal: AbortSignal.timeout(5000)
           });
