@@ -24,6 +24,21 @@ export function allocation(input = {}) {
   return {cap, goal, account:{equity, floor:equity-room, reserve:0, dailyRemaining:daily, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, verified:false}};
 }
 
+export const isPerpetual = instrument => /perpetual|perp|linear swap/i.test(instrument?.asset??'')
+  || ['vest','hyperliquid','perp-custom','bybit-linear','binance-linear'].includes(instrument?.platform);
+
+export const nativeOrderType = instrument => isPerpetual(instrument)?'perp'
+  : instrument?.platform==='futures' || instrument?.unit==='lots'?'prop':null;
+
+export function compareNativeRisk(input, levels, instrument, costs) {
+  const budget=allocation(input);
+  if (budget.issue) return budget;
+  const type=nativeOrderType(instrument);
+  if (!type) return {cap:budget.cap,issue:'Choose a comparison instrument.'};
+  // The comparison shares only the effective loss ceiling, never the first order's quantity or margin limits.
+  return planSize({type,equity:budget.account.equity,room:budget.account.equity-budget.account.floor,dollars:budget.cap},levels,instrument,costs);
+}
+
 export function planSize(input, levels = {}, instrument, costs = {}) {
   const model = allocation(input);
   if (model.issue) return model;
@@ -37,8 +52,9 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
     return {...out,state:'stop',issue:`For a ${side}, use a stop ${relation} your ${entry.toLocaleString('en-US')} entry. Your stop is ${stop.toLocaleString('en-US')}. No size calculated.`};
   }
   if (!instrument?.id) return {...out,state:'instrument',issue:'Choose an instrument in the Trade Planner.'};
-  const isPerp=/perpetual|perp|linear swap/i.test(instrument.asset??'') || ['vest','hyperliquid','perp-custom','bybit-linear','binance-linear'].includes(instrument.platform);
+  const isPerp=isPerpetual(instrument);
   if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose a perpetual contract in the Trade Planner, not the futures or spot version.'};
+  if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'The Trade Planner still has a perpetual selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
   const leverage=amount(input.leverage), cash=amount(input.buyingPower);
   if (input.type==='perp' && leverage!==undefined && !ok(leverage,1)) return {...out,state:'blocked',issue:'Enter leverage of at least 1× or leave it blank.'};
   if (input.type==='personal' && cash!==undefined && !ok(cash)) return {...out,state:'blocked',issue:'Enter nonnegative buying power or leave it blank.'};
