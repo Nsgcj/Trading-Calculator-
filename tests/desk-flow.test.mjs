@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {allocation, planSize, sheetChoices} from '../public/desk-flow-model.mjs';
+import {allocation, compareNativeRisk, planSize, sheetChoices} from '../public/desk-flow-model.mjs';
 import {DEFAULT_INSTRUMENTS} from '../public/engine.mjs';
 
 const base={type:'prop',equity:10000,room:100,percent:0.5,dollars:25,goal:400};
@@ -72,4 +72,37 @@ test('personal cash buying power can be tighter than the stop-risk budget',()=>{
  assert.equal(sized.result.risk,15);
  assert.equal(sized.balance,300);
  assert.equal(sized.result.notionalUSD,300);
+});
+
+test('a futures prop selection cannot silently keep the prior fractional perp',()=>{
+ const perp=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq');
+ const blocked=planSize(base,levels,perp);
+ assert.equal(blocked.state,'instrument');
+ assert.match(blocked.issue,/micro or mini futures symbol/);
+ assert.equal(blocked.result,undefined);
+ assert.equal(planSize(base,levels,mes).result.quantity,1);
+});
+
+test('same budget compares native increments without carrying over a different instrument quantity limit',()=>{
+ const mnq=DEFAULT_INSTRUMENTS.find(s=>s.id==='f-mnq');
+ const nq=DEFAULT_INSTRUMENTS.find(s=>s.id==='f-nq');
+ const perp=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq');
+ const budget={type:'perp',equity:10000,room:400,dollars:120,daily:75,maxQty:0.5};
+ const drawing={entry:27407,stop:27397};
+ const direct=planSize(budget,drawing,perp);
+ assert.equal(direct.cap,75);
+ assert.equal(direct.result.quantity,0.5);
+ const micro=compareNativeRisk(budget,drawing,mnq);
+ assert.equal(micro.cap,75);
+ assert.equal(micro.result.quantity,3);
+ assert.equal(micro.result.risk,60);
+ const mini=compareNativeRisk(budget,drawing,nq);
+ assert.equal(mini.state,'blocked');
+ assert.equal(mini.result.quantity,undefined);
+ assert.equal(mini.result.minimumUnitRisk,200);
+ const lot=DEFAULT_INSTRUMENTS.find(s=>s.symbol==='EURUSD');
+ const fx=compareNativeRisk(budget,{entry:1.1000,stop:1.0990},lot);
+ assert.equal(lot.unit,'lots');
+ assert.ok(fx.result.quantity>0 && fx.result.quantity<1);
+ assert.ok(fx.result.risk<=75);
 });

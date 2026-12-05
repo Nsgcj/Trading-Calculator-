@@ -75,7 +75,7 @@
         <section id="universal-size" class="panel desk-step" aria-labelledby="flowSizeTitle">
           <h3 id="flowSizeTitle">Dollar Risk &amp; Size</h3>
           <div class="flow-fields">
-            <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
+            <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop (futures / FX lots)</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
             <div class="field"><label for="flowEquity">Current equity (USD)</label><input id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
             <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">How much more you can lose before your account or personal limit.</small></div>
             <div class="field"><label for="flowPct">Risk (% of equity)</label><input id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
@@ -116,6 +116,24 @@
             <p id="flowContract"></p><p id="flowAppliedStop"></p><p id="flowExposure"></p><p id="flowPostStop"></p><p id="flowTargetNote"></p>
           </div>
           <p id="flowGoalStatus" class="micro-note"></p>
+          <details id="flowCompare" class="flow-optional">
+            <summary>Compare contracts, units or lots at the same dollar risk</summary>
+            <p class="micro-note">One risk cap, two alternative trades. Enter the second market’s entry and stop. This compares sizing, not the second account’s margin or firm limits. Don’t add the two sizes together.</p>
+            <div class="flow-fields">
+              <div class="field"><label for="flowCompareInstrument">Compare with</label><select id="flowCompareInstrument"><option value="">Choose an instrument</option></select></div>
+              <div class="field"><label for="flowCompareEntry">Comparison entry</label><input id="flowCompareEntry" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowCompareStop">Comparison stop</label><input id="flowCompareStop" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowCompareFee">Comparison round-trip fee per native unit (USD)</label><input id="flowCompareFee" type="number" min="0" step="any" inputmode="decimal"></div>
+            </div>
+            <button class="quick-copy" id="flowCompareUsePrices" type="button">Copy entry and stop (same price scale only)</button>
+            <dl class="rr-result flow-output" aria-label="Same-risk comparison">
+              <div><dt>Shared risk cap</dt><dd id="flowCompareCap">—</dd></div>
+              <div><dt>Primary size</dt><dd id="flowComparePrimary">—</dd></div>
+              <div><dt>Comparison size</dt><dd id="flowCompareSize">—</dd></div>
+              <div><dt>Comparison loss at stop</dt><dd id="flowCompareLoss">—</dd></div>
+            </dl>
+            <p id="flowCompareStatus" class="micro-note" role="status"></p>
+          </details>
         </section>
       </section>
       <details id="desk-settings" class="panel flow-settings">

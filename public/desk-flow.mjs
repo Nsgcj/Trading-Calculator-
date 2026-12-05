@@ -1,7 +1,9 @@
 import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
 import { getSessionPlays } from './planner/session-plays.mjs';
 import { DEFAULT_INSTRUMENTS, usd, fmt } from './engine.mjs';
-import { sheetChoices, planSize } from './desk-flow-model.mjs';
+import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './desk-flow-model.mjs';
+
+import { fetchContractSpec, supportsContractLookup } from './contract-specs.mjs';
 
 const $ = id => document.getElementById(id);
 const read = id => $(id).validity.badInput ? NaN : $(id).value === '' ? undefined : $(id).valueAsNumber;
@@ -13,6 +15,47 @@ const session = $('flowSession'), play = $('flowPlay');
 const instrumentChoice = $('quickInstrument'), sheet = $('flowSheet');
 let instrument, pending = false, choices = [];
 const currentInstrument = () => instrument?.id === instrumentChoice.value ? instrument : DEFAULT_INSTRUMENTS.find(value=>value.id===instrumentChoice.value);
+
+const compareChoice=$('flowCompareInstrument');
+compareChoice.append(...DEFAULT_INSTRUMENTS.filter(nativeOrderType).map(x=>new Option(
+  x.symbol+' · '+(x.platform==='futures'?'futures contracts':x.unit)+' · '+x.name,x.id)));
+let compareSpec, compareRequest, comparePending=false;
+function renderComparison(fields,primary) {
+  const next=compareSpec??DEFAULT_INSTRUMENTS.find(x=>x.id===compareChoice.value);
+  const result=compareNativeRisk(fields,{entry:read('flowCompareEntry'),stop:read('flowCompareStop')},next,{feePerUnit:read('flowCompareFee')});
+  const shown=comparePending?undefined:result.result;
+  const qty=shown?.quantity;
+  $('flowCompareCap').textContent=money(result.cap);
+  $('flowComparePrimary').textContent=primary;
+  $('flowCompareSize').textContent=Number.isFinite(qty)?fmt(qty,12)+' '+quantityUnit(next.unit,qty):result.state==='blocked'?'No trade':'—';
+  $('flowCompareLoss').textContent=money(Number.isFinite(qty)?shown.risk:NaN);
+  const minimum=shown?.minimumUnitRisk;
+  const warning=shown?.warnings?.find(msg=>/specification NOT verified/.test(msg));
+  $('flowCompareStatus').textContent=comparePending?'Checking venue specifications…':
+    (result.issue||shown?.errors?.join(' ')||'Rounded down to the venue’s valid order increment.')+
+    (Number.isFinite(minimum)?' Minimum order risk at this stop: '+money(minimum)+'.':'')+
+    (warning?' '+warning:'');
+}
+compareChoice.addEventListener('change',async()=>{
+  compareRequest?.abort();
+  compareSpec=undefined;
+  const next=DEFAULT_INSTRUMENTS.find(x=>x.id===compareChoice.value);
+  comparePending=!!next&&supportsContractLookup(next);
+  renderSize();
+  if(!comparePending)return;
+  const request=new AbortController();compareRequest=request;
+  try {
+    const spec=await fetchContractSpec(next,{signal:request.signal});
+    if(!request.signal.aborted)compareSpec={...next,...spec};
+  } catch {} finally {
+    if(!request.signal.aborted){comparePending=false;renderSize();}
+  }
+});
+$('flowCompareUsePrices').addEventListener('click',()=>{
+  $('flowCompareEntry').value=$('rrEntry').value;
+  $('flowCompareStop').value=$('rrStop').value;
+  renderSize();
+});
 
 function renderSize() {
   const fields = {type:$('flowType').value,equity:read('flowEquity'),room:read('flowRoom'),percent:read('flowPct'),
@@ -50,6 +93,7 @@ function renderSize() {
     (Number.isFinite(report.margin)?' · estimated initial margin: '+money(report.margin):fields.type==='perp'?' · enter leverage to estimate initial margin':''):'';
   $('flowPostStop').textContent=sized?'Drawdown room after this modeled loss: '+money(result.reservePostStop)+'.':'';
   $('flowTargetNote').textContent=sized&&report.targetIssue ? report.targetIssue+' Size still uses your entry and stop.' : '';
+  renderComparison(fields,(instrument?.symbol?instrument.symbol+' · ':'')+$('flowSizeOut').textContent);
   $('flowGoalStatus').textContent=Number.isFinite(report.goal) ? 'Account profit goal: '+money(report.goal)+'. This does not increase the trade risk cap.' : '';
 }
 
