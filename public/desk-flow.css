@@ -19,7 +19,7 @@
 .flow-result-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:1rem}
 .flow-result-heading h3{margin:0}
 .flow-ticket-badge{border:1px solid #476481;border-radius:1rem;padding:.17rem .55rem;color:#afd1ea;font-size:.8rem;white-space:nowrap}
-.flow-ticket-badge[data-state="stop"],.flow-ticket-badge[data-state="blocked"],.flow-ticket-badge[data-state="instrument"]{color:#ffd4c9;border-color:#a75d53}
+.flow-ticket-badge[data-state="stop"],.flow-ticket-badge[data-state="blocked"],.flow-ticket-badge[data-state="instrument"],.flow-ticket-badge[data-state="over-risk"],.flow-ticket-badge[data-state="margin-short"]{color:#ffd4c9;border-color:#a75d53}
 .flow-result-notice{font-size:.95rem}
 .flow-execution p{font-size:.88rem;margin:.45rem 0}
 @media(max-width:500px){.flow-output{grid-template-columns:repeat(2,minmax(0,1fr))}.flow-output dd{overflow-wrap:anywhere}}

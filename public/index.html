@@ -83,7 +83,8 @@
             <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
           </div>
           <div class="flow-fields" id="flowStyleInputs">
-            <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used for an estimated margin check only. It never raises your stop-risk cap.</small></div>
+            <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used only to estimate required margin.</small></div>
+            <div class="field" id="flowFreeMarginField" hidden><label for="flowFreeMargin">Available margin on venue (USD equivalent, optional)</label><input id="flowFreeMargin" type="number" min="0" step="any" inputmode="decimal"><small>Use the venue’s available margin, not your allowed drawdown or account equity.</small></div>
             <div class="field" id="flowCashField" hidden><label for="flowCash">Buying power for shares / spot (optional)</label><input id="flowCash" type="number" min="0" step="any" inputmode="decimal"><small>Defaults to current equity for cash instruments. Derivative margin varies by venue.</small></div>
           </div>
           <p class="micro-note" id="flowStyleHelp"></p>
@@ -91,6 +92,7 @@
           <details class="flow-optional"><summary>Daily loss limit, size cap &amp; execution costs</summary>
             <div class="flow-fields">
               <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowCheckQty">Check a planned or filled size (optional, native quantity)</label><input id="flowCheckQty" type="number" min="0" step="any" inputmode="decimal"><small>Shows what this size would risk without treating it as approved.</small></div>
               <div class="field"><label for="flowMaxQty">Maximum quantity (native units)</label><input id="flowMaxQty" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowSlip">Slippage (ticks)</label><input id="flowSlip" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowSpread">Spread (ticks)</label><input id="flowSpread" type="number" min="0" step="any" inputmode="decimal"></div>
@@ -113,7 +115,7 @@
             <div><dt>Potential net reward</dt><dd id="flowRewardOut">—</dd></div>
           </dl>
           <div id="flowExecution" class="flow-execution" hidden>
-            <p id="flowContract"></p><p id="flowAppliedStop"></p><p id="flowExposure"></p><p id="flowPostStop"></p><p id="flowTargetNote"></p>
+            <p id="flowNativeRate"></p><p id="flowMarginStatus"></p><p id="flowContract"></p><p id="flowAppliedStop"></p><p id="flowExposure"></p><p id="flowPostStop"></p><p id="flowTargetNote"></p>
           </div>
           <p id="flowGoalStatus" class="micro-note"></p>
           <details id="flowCompare" class="flow-optional">

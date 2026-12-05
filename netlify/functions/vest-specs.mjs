@@ -1,4 +1,5 @@
 const markets = new Map([
+  ['btc', { symbol: 'BTC-PERP', displaySymbol: 'BTC-PERP', base: 'BTC' }],
   ['nq', { symbol: 'NDX-USD-PERP', displaySymbol: 'NQ-PERP', base: 'NDX-USD' }],
   ['es', { symbol: 'SPX-USD-PERP', displaySymbol: 'ES-PERP', base: 'SPX-USD' }],
 ]);
@@ -13,7 +14,7 @@ export default async function handler(request) {
   }
   const keys = new URL(request.url).searchParams.getAll('market');
   const market = keys.length === 1 ? markets.get(keys[0]) : null;
-  if (!market) return reply({ error: 'Select NQ or ES on Vest Markets.' }, 400);
+  if (!market) return reply({ error: 'Select BTC, NQ or ES on Vest Markets.' }, 400);
 
   try {
     const response = await fetch(`https://api-gateway.hz.vestmarkets.com/v3/exchangeInfo?symbols=${market.symbol}`, {
@@ -41,7 +42,7 @@ export default async function handler(request) {
     const fee = spec.takerFee;
     const takerFeeRate = typeof fee === 'number' || (typeof fee === 'string' && fee.trim()) ? Number(fee) : NaN;
     const hasTakerFeeRate = Number.isFinite(takerFeeRate) && takerFeeRate >= 0 && takerFeeRate < 1;
-    // Vest's ES and NQ sizing guide confirms the 1 USDC point value per native unit.
+    // BTC-PERP is quoted in USDC per BTC; NQ/ES quote one USDC per point per native unit.
     // https://docs.vestmarkets.com/trading/cross-margin-and-leverage#sizing-for-futures-traders-micro-and-e-mini-equivalents
     return reply({
       symbol: spec.displaySymbol,
@@ -50,7 +51,7 @@ export default async function handler(request) {
       minQuantity: quantityStep,
       pointValueQuote: 1,
       ...(hasTakerFeeRate ? { takerFeeRate } : {}),
-      source: `Vest Markets Exchange Info and contract sizing guide (${spec.displaySymbol}, USDC)`,
+      source: `Vest Markets Exchange Info (${spec.displaySymbol}, USDC)`,
     }, 200);
   } catch {
     return reply({ error: 'Vest Markets specifications are unavailable.' }, 502);

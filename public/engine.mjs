@@ -226,6 +226,7 @@ export const DEFAULT_INSTRUMENTS = [
   },
   ...PERPETUAL_VENUES.flatMap(linearPerpetuals),
   ...linearPerpetuals(customPerpetual),
+  { id:'vest-btc', platform:'vest', symbol:'BTC-PERP', name:'Bitcoin perpetual · Vest (USDC)', asset:'Crypto linear perpetual', tickSize:0.1, pointValueQuote:1, quoteToUSD:1, quantityStep:0.0001, minQuantity:0.0001, unit:'BTC', pipSize:null, verified:false, source:'Vest Exchange Info; confirm current specs and USDC conversion', reference:'BTC' },
 ];
 
 const finitePositive = v => Number.isFinite(v) && v > 0;
@@ -413,6 +414,13 @@ export function sizePosition(p) {
     : {};
   if (!finiteNonnegative(minNotional)) return blocked('Minimum order value must be nonnegative.');
   const lossPerUnit=distance*pointUSD+costsPerUnit;
+  // Expose calculation inputs for a labeled preview without marking an over-limit order valid.
+  const entryNotionalQuote=finitePositive(entry)?entry*pointQuote:undefined;
+  const minimumQuantity=finitePositive(minNotional)&&finitePositive(entryNotionalQuote)
+    ? Math.max(minQ,roundQuantityDown(Math.ceil(minNotional/entryNotionalQuote/step-nearly)*step,step))
+    : minQ;
+  const orderMath={minimumQuantity,minimumRisk:minimumQuantity*lossPerUnit,lossPerUnit,costsPerUnit,stop,step};
+  Object.assign(resultContext,{orderMath});
   const qtyRisk=budgetStop?plannedQuantity:roundQuantityDown(budget/lossPerUnit,step);
   let qty=budgetStop || maxQ===null?qtyRisk:Math.min(qtyRisk,roundQuantityDown(maxQ,step));
   const reachesFloor=(contest || distanceOnly) && qty*lossPerUnit>=h.raw;
