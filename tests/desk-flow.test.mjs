@@ -148,8 +148,8 @@ test('planned and venue-minimum quantities are labeled without becoming eligible
 });
 
 test('BTC sizing identifies an incomplete custom contract and sizes the Vest preset for the same prices',()=>{
- const input={type:'perp',equity:512.49,room:20,dollars:5};
- const prices={entry:43987,stop:42446,target:84836};
+ const input={type:'perp',equity:500,room:20,dollars:5};
+ const prices={entry:44000,stop:42459,target:84849};
  const custom=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='perp-custom-btc');
  const error=planSize(input,prices,custom);
  assert.equal(error.state,'spec');
