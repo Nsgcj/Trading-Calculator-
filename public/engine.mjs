@@ -1,6 +1,8 @@
 /** Chicken Man Risk Desk - pure, deterministic sizing engine. No trading API or auto execution. */
 import { DEFAULT_CONTEST_ACCOUNT, PHIDIAS_ADVENT_2026, getContestInstrumentLimit, getContestStatus, getAdventSizingGate, ADVENT_PLAN_ONLY_MESSAGES } from './contests.mjs';
 
+import { add, affordableQuantity, compare, decimal, decimalNumber, multiply, negate, snap } from './decimal-grid.mjs';
+
 export const MODES = Object.freeze({
   safe: { label: 'Very Safe', fraction: 0.02, explanation: '2% of usable drawdown' },
   normal: { label: 'Normal', fraction: 0.05, explanation: '5% of usable drawdown' },
@@ -272,15 +274,16 @@ export function getHeadroom(account) {
   if ([account.equity,accountFloor].some(value=>value==null || (typeof value==='string' && !value.trim()))) return null;
   const equity = numeric(account.equity), floor = numeric(accountFloor), reserve = numeric(account.reserve ?? 0);
   if (!Number.isFinite(equity) || !Number.isFinite(floor) || !finiteNonnegative(reserve)) return null;
-  const raw = equity - floor;
+  const rawDecimal = add(decimal(equity), negate(decimal(floor)));
+  const raw = decimalNumber(rawDecimal);
   if (!Number.isFinite(raw)) return null;
-  return {raw, usable: Math.max(0, raw - reserve)};
+  return {raw, usable: Math.max(0, decimalNumber(add(rawDecimal, negate(decimal(reserve)))))};
 }
 export function getRiskBudget(account, riskFraction, usableDrawdownLimit) {
   const h = getHeadroom(account);
   if (!h || !finitePositive(riskFraction) || riskFraction > 1) return null;
   if (usableDrawdownLimit !== undefined && !finiteNonnegative(usableDrawdownLimit)) return null;
-  let budget = Math.min(h.usable, usableDrawdownLimit ?? h.usable) * riskFraction;
+  let budget = decimalNumber(multiply(decimal(Math.min(h.usable, usableDrawdownLimit ?? h.usable)), decimal(riskFraction)));
   if (!account.noDailyLimit && account.dailyRemaining !== null && account.dailyRemaining !== '' && account.dailyRemaining !== undefined) {
     const remaining = numeric(account.dailyRemaining);
     if (!finiteNonnegative(remaining)) return null;
@@ -288,6 +291,10 @@ export function getRiskBudget(account, riskFraction, usableDrawdownLimit) {
   }
   return Math.max(0, budget);
 }
+export function contractLookupCurrent(lookupAt, now = Date.now()) {
+  return lookupAt == null || (Number.isFinite(lookupAt) && lookupAt > 0 && now - lookupAt >= 0 && now - lookupAt < 86400000);
+}
+
 export function resolveExitInputs({useStop,useTarget,stopMode,stopInput,plannedQuantity,assumedMovePercent,targetMode,rr}) {
   const automaticStop=!useStop || Number.isNaN(stopMode==='budget'?plannedQuantity:stopInput);
   const automaticTarget=!useTarget || Number.isNaN(rr);
@@ -378,18 +385,24 @@ export function sizePosition(p) {
   const blocked=message=>({status:'BLOCKED',warnings,errors:[message],...resultContext});
   if (!finitePositive(pointUSD) || !finiteNonnegative(costsPerUnit)) return blocked('Instrument value or execution costs are outside the supported range.');
   const direction = p.side==='long' ? -1 : 1;
-  const requestedWidth = requested * (p.stopMode==='ticks'?tick:p.stopMode==='pips'?numeric(s.pipSize):1);
-  let stopRaw, stop, distance;
+  const tickGrid = decimal(tick);
+  const stepGrid = decimal(step);
+  const budgetGrid = decimal(budget);
+  const distanceMode = ['points', 'ticks', 'pips'].includes(p.stopMode);
+  const widthGrid = distanceMode
+    ? multiply(decimal(requested), decimal(p.stopMode==='ticks'?tick:p.stopMode==='pips'?numeric(s.pipSize):1))
+    : null;
+  let stopRaw, stop, distance, distanceGrid;
   if (distanceOnly) {
-    if (!finitePositive(requestedWidth)) return blocked('Stop distance is outside the supported range.');
-    distance=Math.max(tick,tickRound(requestedWidth,tick,'up'));
+    distanceGrid=snap(widthGrid,tickGrid,'up');
+    distance=decimalNumber(distanceGrid);
     if (direction<0 && finitePositive(minNotional) && finitePositive(entry) && distance>=entry) return blocked('The stop width reaches or exceeds the reference price for a long trade.');
   } else if (budgetStop) {
     if (contest && !Number.isSafeInteger(plannedQuantity)) {
       return blocked('Enter a whole number of contracts for this contest.');
     }
-    const increments=plannedQuantity/step;
-    if (!Number.isSafeInteger(Math.round(increments)) || Math.abs(increments-Math.round(increments))>nearly) {
+    const plannedGrid = decimal(plannedQuantity);
+    if (compare(plannedGrid,snap(plannedGrid,stepGrid,'down'))!==0) {
       return blocked('Planned quantity must match the instrument quantity increment.');
     }
     if (contestLimit && plannedQuantity>contestLimit.maxQuantity) {
@@ -413,10 +426,19 @@ export function sizePosition(p) {
       ? 'Automatic stop uses the assumed adverse move. It does not use chart structure.'
       : 'Sizing scenario only. Without a stop, actual losses can exceed the modeled loss and account limits.');
   } else if (p.stopMode==='price') stopRaw=requested;
-  else stopRaw = entry + direction * requestedWidth;
+  else stopRaw = decimalNumber(add(decimal(entry), direction<0?negate(widthGrid):widthGrid));
   if (!distanceOnly) {
-    if (!budgetStop) stop=tickRound(stopRaw,atPrice(stopRaw,tick),p.side==='long'?'down':'up');
-    distance=Math.abs(entry-stop);
+    if (!finitePositive(stopRaw) && !budgetStop) return blocked('Stop price must remain positive.');
+    if (!budgetStop) {
+      const rawGrid = distanceMode
+        ? add(decimal(entry), direction<0?negate(widthGrid):widthGrid)
+        : decimal(stopRaw);
+      stop=decimalNumber(snap(rawGrid,decimal(atPrice(stopRaw,tick)),p.side==='long'?'down':'up'));
+    }
+    if (!finitePositive(stop)) return blocked('Stop price must remain positive.');
+    const signedDistance = add(decimal(stop),negate(decimal(entry)));
+    distanceGrid = direction<0?negate(signedDistance):signedDistance;
+    distance = decimalNumber(distanceGrid);
     if (p.stopMode==='price' && !(direction*(stopRaw-entry)>0)) errors.push('Entered stop must be beyond entry in the loss direction.');
     if (stop <= 0) errors.push('Stop price must remain positive.');
     if (p.side==='long' && !(stop<entry) || p.side==='short' && !(stop>entry)) errors.push('Stop must be beyond entry in the loss direction.');
@@ -431,7 +453,12 @@ export function sizePosition(p) {
     ? {stop:noStop?undefined:stop,target:validTarget(priceTarget)?priceTarget:undefined,entry,stopMode:p.stopMode,targetMode:p.targetMode,stopDistance:distance,stopTicks:distance/tick}
     : {};
   if (!finiteNonnegative(minNotional)) return blocked('Minimum order value must be nonnegative.');
-  const lossPerUnit=distance*pointUSD+costsPerUnit;
+  const pointGrid = multiply(decimal(pointQuote), decimal(fx));
+  const costTicks = add(decimal(slip), decimal(spread));
+  const costGrid = add(multiply(multiply(costTicks, tickGrid), pointGrid), decimal(fees));
+  const lossGrid = add(multiply(distanceGrid, pointGrid), costGrid);
+  const lossPerUnit = decimalNumber(lossGrid);
+  if (!finitePositive(lossPerUnit)) return blocked('Loss per unit is outside the supported range.');
   // Expose calculation inputs for a labeled preview without marking an over-limit order valid.
   const entryNotionalQuote=finitePositive(entry)?entry*pointQuote:undefined;
   const minimumQuantity=finitePositive(minNotional)&&finitePositive(entryNotionalQuote)
@@ -439,19 +466,20 @@ export function sizePosition(p) {
     : minQ;
   const orderMath={minimumQuantity,minimumRisk:minimumQuantity*lossPerUnit,lossPerUnit,costsPerUnit,stop,step};
   Object.assign(resultContext,{orderMath});
-  const qtyRisk=budgetStop?plannedQuantity:roundQuantityDown(budget/lossPerUnit,step);
-  let qty=budgetStop || maxQ===null?qtyRisk:Math.min(qtyRisk,roundQuantityDown(maxQ,step));
-  const reachesFloor=(contest || distanceOnly) && qty*lossPerUnit>=h.raw;
+  const qtyRisk=budgetStop?plannedQuantity:decimalNumber(affordableQuantity(budgetGrid,lossGrid,stepGrid));
+  let qty=budgetStop || maxQ===null?qtyRisk:Math.min(qtyRisk,decimalNumber(snap(decimal(maxQ),stepGrid,'down')));
+  if (!finiteNonnegative(qty)) return blocked('Quantity is outside the supported range.');
+  const reachesFloor=(contest || distanceOnly) && compare(multiply(decimal(qty),lossGrid),decimal(h.raw))>=0;
   const floorName=contest?'contest’s fixed $0 floor':'account floor';
   if (reachesFloor && budgetStop) {
     return {...blocked('The modeled stop would reach the contest’s fixed $0 floor.'),...suggestedLevels};
   }
   if (reachesFloor) {
-    qty=roundQuantityDown(qty-step,step);
+    qty=decimalNumber(add(decimal(qty),negate(stepGrid)));
     warnings.push(contest?'Position size was reduced to keep modeled equity above the contest floor.'
       : 'Position size was reduced to keep modeled equity above the account floor.');
   }
-  if (qty+nearly<minQ) {
+  if (qty<minQ) {
     const message = maxQ!==null && maxQ<minQ
       ? 'The account quantity cap is below the venue minimum.'
       : reachesFloor
@@ -460,9 +488,14 @@ export function sizePosition(p) {
     errors.push(message);
   }
   if (errors.length) return {status:'BLOCKED',warnings,errors,...resultContext,...suggestedLevels,minimumUnitRisk:lossPerUnit*minQ};
-  if (minNotional>0 && qty*entry*pointQuote<minNotional) return {...blocked('Order value at entry is below the entered venue minimum.'),...suggestedLevels};
-  const risk=qty*lossPerUnit;
-  if (!finitePositive(risk) || risk-budget>budget*1e-10) return blocked('Modeled loss exceeds the risk budget at this quantity.');
+  const qtyGrid = decimal(qty);
+  if (minNotional>0 && compare(multiply(multiply(qtyGrid,decimal(entry)),decimal(pointQuote)),decimal(minNotional))<0) {
+    return {...blocked('Order value at entry is below the entered venue minimum.'),...suggestedLevels};
+  }
+  const modeledLoss = multiply(qtyGrid,lossGrid);
+  const risk = decimalNumber(modeledLoss);
+  if (compare(qtyGrid,snap(qtyGrid,stepGrid,'down'))!==0) return blocked('Quantity cannot be represented at the venue increment.');
+  if (!finitePositive(risk) || compare(modeledLoss,budgetGrid)>0) return blocked('Modeled loss exceeds the risk budget at this quantity.');
   const target=budgetTarget?targetAt((budget*rr/qty+costsPerUnit)/pointUSD):priceTarget;
   if (!noTarget && !validTarget(target)) return blocked('Target price is outside the valid price range; adjust the target multiple.');
   const grossTarget=noTarget?undefined:Math.abs(target-entry)*pointUSD*qty;
@@ -470,7 +503,7 @@ export function sizePosition(p) {
   const reward=noTarget?undefined:grossTarget-roundTripCosts;
   const stressRisk=risk+qty*stressExtra*tick*pointUSD;
   if (!a.verified) warnings.push('Account floor and drawdown rules are not confirmed. Enter the live broker floor before trading.');
-  const specCurrent=s.verified && (!s.lookupAt || now-s.lookupAt<86400000) && s.platform!=='hyperliquid';
+  const specCurrent=s.verified && contractLookupCurrent(s.lookupAt,now) && s.platform!=='hyperliquid';
   if (s.platform==='hyperliquid'&&!autoBTC) warnings.push('Hyperliquid price precision changes with price and asset. The entered fixed tick is an estimate.');
   if (differentPlatform) warnings.push('Check that your account offers this instrument and uses the displayed contract units and position limits.');
   if (!specCurrent) warnings.push('Instrument unit/lot/contract specification NOT verified. Confirm the platform specification.');

@@ -1,7 +1,7 @@
 import {accountReferences} from './account-references.mjs';
 import {supportsContractLookup,fetchContractSpec} from './contract-specs.mjs';
 import {getCurrentPrice,supportsCurrentPrice} from './quotes.mjs';
-import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,usd,fmt} from './engine.mjs';
+import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,contractLookupCurrent,usd,fmt} from './engine.mjs';
 import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit,PHIDIAS_ADVENT_PLATFORM_LAUNCH,getAdventSizingGate,ADVENT_PLAN_ONLY_MESSAGES} from './contests.mjs';
 import {mergeVestAccounts,readVestRoster} from './vest-accounts.mjs';
 import {createQuickSize} from './quick-size-app.mjs';
@@ -228,7 +228,7 @@ function syncSpecFields(){
  $('plannedQuantityUnit').textContent=s.unit;
  lastStopMode='price';setStopLabel();
  maybeFetchEntry();
- const needsRules=!s.lookupAt || Date.now()-s.lookupAt>=86400000;
+ const needsRules=s.lookupAt==null || !contractLookupCurrent(s.lookupAt);
  if(supportsContractLookup(s) && needsRules && s.source!=='User-edited contract specification') void lookupSpec();
 }
 const specificationSources={
@@ -240,7 +240,7 @@ const specificationSources={
 function renderSpec(s){
  const pairs={tickSize:s.tickSize,pointValue:s.pointValueQuote,conversion:s.quoteToUSD,pipSize:s.pipSize,qtyStep:s.quantityStep,minQty:s.minQuantity,minNotional:s.minNotionalQuote};
  for(const [id,v] of Object.entries(pairs))$(id).value=v??'';
- const isCurrent=!s.lookupAt || Date.now()-s.lookupAt<86400000;
+ const isCurrent=contractLookupCurrent(s.lookupAt);
  $('specVerified').checked=Boolean(s.verified && isCurrent && s.platform!=='hyperliquid');
  $('specVerified').disabled=s.platform==='hyperliquid' || Boolean(s.lookupAt);
  $('manualSpecConfirmation').hidden=$('specVerified').disabled || Boolean(s.sourceUrl && s.verified);
@@ -407,7 +407,7 @@ async function copyExitPrice(field,label){
 function renderTicket(r){
  const good=r&&r.status!=='BLOCKED'&&Number.isFinite(r.quantity),s=selectedInstrument();
  const pending=Boolean(specRequest||quoteRequest);
- const tickSource=s.lookupAt?(Date.now()-s.lookupAt<86400000?'Broker':'Last broker lookup'):s.sourceUrl?'Exchange':'Profile';
+ const tickSource=s.lookupAt?(contractLookupCurrent(s.lookupAt)?'Broker':'Last broker lookup'):s.sourceUrl?'Exchange':'Profile';
  $('appliedTickSize').textContent=specRequest?'Loading…':Number(s.tickSize)>0?`${formatExitPrice(s.tickSize)} · ${tickSource}`:'—';
  const hasMinimum=Number.isFinite(r.minimumUnitRisk);
  $('minimumTradeRiskRow').hidden=!hasMinimum;
@@ -524,7 +524,7 @@ function updateSpec(event){
   delete s.sourceUrl;
   s.source='User-edited contract specification';
  }
- $('specVerified').checked=Boolean(s.verified && (!s.lookupAt || Date.now()-s.lookupAt<86400000));
+ $('specVerified').checked=Boolean(s.verified && (contractLookupCurrent(s.lookupAt)));
  $('specVerified').disabled=s.platform==='hyperliquid' || Boolean(s.lookupAt);
  $('manualSpecConfirmation').hidden=$('specVerified').disabled || Boolean(s.sourceUrl && s.verified);
  $('specSource').textContent=`${s.source} · ${s.symbol}`;
