@@ -97,7 +97,9 @@ test('same budget compares native increments without carrying over a different i
  assert.equal(micro.result.quantity,3);
  assert.equal(micro.result.risk,60);
  const mini=compareNativeRisk(budget,drawing,nq);
- assert.equal(mini.state,'blocked');
+ assert.equal(mini.state,'over-risk');
+ assert.equal(mini.preview.quantity,1);
+ assert.equal(mini.preview.risk,200);
  assert.equal(mini.result.quantity,undefined);
  assert.equal(mini.result.minimumUnitRisk,200);
  const lot=DEFAULT_INSTRUMENTS.find(s=>s.symbol==='EURUSD');
@@ -105,4 +107,42 @@ test('same budget compares native increments without carrying over a different i
  assert.equal(lot.unit,'lots');
  assert.ok(fx.result.quantity>0 && fx.result.quantity<1);
  assert.ok(fx.result.risk<=75);
+});
+
+test('BTC stop risk is independent of leverage and available margin',()=>{
+ const btc=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-btc');
+ const levels={entry:90000,stop:89500,target:92400};
+ const input={type:'perp',equity:25,room:10,dollars:2.50,leverage:10};
+ const noMargin=planSize(input,levels,btc);
+ assert.equal(noMargin.result.quantity,.005);
+ assert.equal(noMargin.result.risk,2.5);
+ assert.equal(noMargin.reward,12);
+ assert.equal(noMargin.margin,45);
+ assert.equal(noMargin.marginShort,false);
+ assert.equal(noMargin.freeMargin,undefined);
+ const short=planSize({...input,freeMargin:20},levels,btc);
+ assert.equal(short.marginShort,true);
+ assert.equal(short.state,'margin-short');
+ assert.equal(short.result.quantity,.005);
+ assert.equal(short.result.risk,2.5);
+});
+test('planned and venue-minimum quantities are labeled without becoming eligible',()=>{
+ const btc={...DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-btc'),minNotionalQuote:100};
+ const levels={entry:90000,stop:89500,target:92400};
+ const input={type:'perp',equity:50,room:10,dollars:.5,leverage:10};
+ const r=planSize(input,levels,btc);
+ assert.equal(r.state,'over-risk');
+ assert.equal(r.preview.kind,'minimum');
+ assert.equal(r.preview.quantity,.0012);
+ assert.ok(Math.abs(r.preview.risk-.6)<1e-10);
+ assert.equal(r.result.quantity,undefined);
+ const planned=planSize({...input,checkQty:.005,freeMargin:20},levels,btc);
+ assert.equal(planned.state,'over-risk');
+ assert.equal(planned.preview.quantity,.005);
+ assert.equal(planned.preview.risk,2.5);
+ assert.equal(planned.reward,12);
+ assert.equal(planned.marginShort,true);
+ assert.match(planSize({...input,checkQty:.00501},levels,btc).checkIssue,/increment/);
+ assert.match(planSize({...input,checkQty:.0001},levels,btc).checkIssue,/venue minimum/);
+ assert.equal(planSize(input,{entry:90000,stop:91000,direction:'long'},btc).preview,undefined);
 });

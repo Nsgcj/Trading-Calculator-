@@ -66,3 +66,25 @@ test('Vest rejects a different contract or invalid precision', async t => {
   assert.equal((await handler(new Request(`${endpoint}?market=gc`))).status, 400);
   assert.equal(venue.mock.callCount(), 2);
 });
+
+test('Vest BTC-PERP uses BTC quantity and rejects another market or a non-USDC response', async t => {
+  const market={...venueSpec,symbol:'BTC-PERP',displaySymbol:'BTC-PERP',base:'BTC',minTickSize:'0.1'};
+  const fetchVenue=t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(new URL(url).searchParams.get('symbols'),'BTC-PERP');
+    return Response.json({symbols:[market]});
+  });
+  const response=await handler(new Request(endpoint+'?market=btc'));
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.tickSize,0.1);
+  assert.equal(payload.quantityStep,0.0001);
+  fetchVenue.mock.mockImplementation(async url=>{
+    assert.equal(url,'/.netlify/functions/vest-specs?market=btc');
+    return Response.json(payload);
+  });
+  const instrument={id:'vest-btc',symbol:'BTC-PERP',platform:'vest',unit:'BTC'};
+  assert.equal((await fetchContractSpec(instrument)).pointValueQuote,1);
+  await assert.rejects(fetchContractSpec({...instrument,unit:'lots'}),/unavailable/);
+  fetchVenue.mock.mockImplementation(async()=>Response.json({symbols:[{...market,quote:'BTC'}]}));
+  assert.equal((await handler(new Request(endpoint+'?market=btc'))).status,503);
+});

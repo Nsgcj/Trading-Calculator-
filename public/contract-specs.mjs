@@ -1,11 +1,11 @@
 const supportedCoins = new Set(['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'ADA', 'LINK', 'AVAX', 'SUI']);
-const vestMarkets = new Map([['vest-nq', 'NQ-PERP'], ['vest-es', 'ES-PERP']]);
+const vestMarkets = new Map([['vest-nq', ['NQ-PERP','units']], ['vest-es', ['ES-PERP','units']], ['vest-btc', ['BTC-PERP','BTC']]]);
 
 function venueFor(instrument) {
   const venue = instrument?.platform;
   if (venue === 'vest') {
-    const symbol = vestMarkets.get(instrument.id);
-    return symbol && instrument.symbol === symbol && instrument.unit === 'units' ? venue : null;
+    const [symbol,unit] = vestMarkets.get(instrument.id) ?? [];
+    return symbol && instrument.symbol === symbol && instrument.unit === unit ? venue : null;
   }
   if (venue !== 'binance-linear' && venue !== 'bybit-linear') return null;
   const coin = instrument.unit;
@@ -85,7 +85,7 @@ function parseVest(data, instrument) {
     minQuantity: number(data.minQuantity),
     pointValueQuote: data.pointValueQuote,
     ...(hasTakerFeeRate ? { takerFeeRate } : {}),
-    source: `Vest Markets Exchange Info and contract sizing guide (${instrument.symbol}, USDC)`,
+    source: `Vest Markets Exchange Info (${instrument.symbol}, USDC)`,
   };
 }
 
