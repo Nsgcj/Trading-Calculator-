@@ -10,3 +10,5 @@
 .fundamental-sop article th, .fundamental-sop article td { border:1px solid #38565b; padding:.4rem; text-align:left; vertical-align:top; }
 .fundamental-sop article th { background:#173239; }
 .fundamental-sop article th:first-child { width:29%; }
+
+.fundamental-sop article th, .fundamental-sop article td { white-space:normal; overflow-wrap:anywhere; }
