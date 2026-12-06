@@ -1,7 +1,7 @@
 import {SETUP_JOURNAL_KEY,readSetupJournal,writeSetupJournal} from '../zones/setup-journal.mjs';
 import {ENTRY_LOG_PREFIX} from '../zones/entry-log.mjs';
 import {savedProfiles} from '../zones/one-setup.mjs';
-import {entriesForSetup,matchingSetups,outcomeLabels,reviewEdits} from './model.mjs';
+import {appendReviewTemplate,entriesForSetup,matchingSetups,outcomeLabels,reviewEdits} from './model.mjs';
 
 const $=id=>document.getElementById(id);
 const elem=(tag,text)=>{
@@ -118,6 +118,20 @@ for(const [key,input] of Object.entries(fields))input.addEventListener('input',(
  draft[key]=input.value;
  confirmation='';
  notice.textContent='Unsaved changes.';
+});
+$('reviewAddTemplate').addEventListener('click',()=>{
+ const input=fields.notes,draft=currentDraft();
+ if(!draft||!currentRecord())return;
+ const next=appendReviewTemplate(input.value,input.maxLength);
+ if(next===null){
+  notice.textContent='The review template is already present or there is not enough space. Your notes are unchanged.';
+  return;
+ }
+ const start=input.value.trim()?input.value.length+2:input.value.length;
+ input.value=next;
+ input.dispatchEvent(new Event('input'));
+ input.focus();
+ input.setSelectionRange(start,start);
 });
 $('reviewForm').addEventListener('submit',event=>{
  event.preventDefault();
