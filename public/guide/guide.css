@@ -28,3 +28,10 @@ body{margin:0;background:radial-gradient(ellipse at 86% 6%,#192d39 0,transparent
 @media(max-width:465px){.assist-shares{grid-template-columns:1fr}}
 
 #zoneGuideLink[hidden]{display:none!important} #zoneGuideLink{margin-top:10px}
+
+.guide-decision { margin:.75rem 0; padding:.8rem; border:1px solid #3b696d; border-radius:.75rem; background:#162b32; }
+.guide-decision h3 { margin:0 0 .5rem; }
+.guide-decision dl { margin:0; }
+.guide-decision dt { color:#b4e8df; margin:.55rem 0 .1rem; font-weight:650; }
+.guide-decision dd { margin:0; overflow-wrap:anywhere; }
+.guide-decision small { display:block; opacity:.85; }
