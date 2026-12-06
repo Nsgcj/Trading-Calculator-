@@ -34,7 +34,14 @@ function updateSessionClock(force=false) {
   planDetails(changed);
 }
 const session = $('flowSession'), play = $('flowPlay');
-const instrumentChoice = $('quickInstrument'), sheet = $('flowSheet');
+const instrumentChoice = $('quickInstrument'), sizeInstrument = $('flowSizeInstrument'), sheet = $('flowSheet');
+function selectSizingInstrument(id) {
+  if (![...instrumentChoice.options].some(option=>option.value===id)) return;
+  instrumentChoice.value=id;
+  instrumentChoice.dispatchEvent(new Event('change'));
+}
+sizeInstrument.addEventListener('change',()=>selectSizingInstrument(sizeInstrument.value));
+$('flowUseVestBTC').addEventListener('click',()=>selectSizingInstrument('vest-btc'));
 let instrument, pending = false, choices = [];
 const currentInstrument = () => instrument?.id === instrumentChoice.value ? instrument : DEFAULT_INSTRUMENTS.find(value=>value.id===instrumentChoice.value);
 
@@ -88,9 +95,16 @@ function renderSize() {
   const result = pending ? undefined : (report.preview??report.result);
   const badge=$('flowTicketStatus');
   const blocked=report.state==='blocked'||report.state==='instrument'||report.state==='stop';
+  const missingSpec=report.state==='spec';
+  const showVestOption=fields.type==='perp' && instrument?.reference==='BTC'
+    && ['perp-custom','custom'].includes(instrument.platform);
+  $('flowUseVestBTC').hidden=!showVestOption;
+  paint('flowSpecHelp',showVestOption
+    ? 'Trading on Vest? Pick Vest BTC-PERP. For another venue, select that venue’s exact contract.'
+    : 'Choose the exact contract shown at your venue. Changing it keeps your trade prices; check that they match the new market.');
   const sized=Number.isFinite(result?.quantity);
   badge.dataset.state=report.state??'inputs';
-  badge.textContent=pending?'Checking specs':report.overRisk?'Over-risked':report.marginShort?'Margin shortfall':report.qtyOver?'Above size limit':report.state==='stop'?'Fix stop':report.preview?'Planned size':sized?'Size estimated':blocked?'No trade':'Needs inputs';
+  badge.textContent=pending?'Checking specs':missingSpec?'Needs contract specs':report.overRisk?'Over-risked':report.marginShort?'Margin shortfall':report.qtyOver?'Above size limit':report.state==='stop'?'Fix stop':report.preview?'Planned size':sized?'Size estimated':blocked?'No trade':'Needs inputs';
   $('flowLeverageField').hidden=fields.type!=='perp';
   $('flowFreeMarginField').hidden=fields.type!=='perp';
   $('flowCashField').hidden=fields.type!=='personal';
@@ -100,7 +114,7 @@ function renderSize() {
     personal:'Sizes shares, lots or units from the chosen instrument. For shares and spot, buying power also caps the size.',
   }[fields.type]??'';
   $('flowRiskOut').textContent=money(report.cap);
-  $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity)+(report.preview?.kind==='minimum'?' (venue minimum)':'') : report.state==='stop'?'Fix stop':blocked?'No trade':'Awaiting inputs';
+  $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity)+(report.preview?.kind==='minimum'?' (venue minimum)':'') : report.state==='stop'?'Fix stop':missingSpec?'Needs contract specs':blocked?'No trade':'Awaiting inputs';
   $('flowLossOut').textContent=money(result?.risk);
   $('flowRewardOut').textContent=sized&&Number.isFinite(report.reward)?money(report.reward):sized?'Enter valid target':'—';
   $('flowFixStop').hidden=report.state!=='stop';
@@ -163,7 +177,18 @@ setInterval(updateSessionClock,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSessionClock(true);});
 window.addEventListener('focus',()=>updateSessionClock(true));
 play.addEventListener('change',()=>planDetails());
-window.addEventListener('riskdesk:instrument-changed',event=>{({instrument,pending}=event.detail);updateSessionClock();renderSize();});
+let lastInstrumentOptions;
+window.addEventListener('riskdesk:instrument-changed',event=>{
+  ({instrument,pending}=event.detail);
+  const options=instrumentChoice.innerHTML;
+  if (options!==lastInstrumentOptions) {
+    sizeInstrument.replaceChildren(...[...instrumentChoice.children].map(option=>option.cloneNode(true)));
+    lastInstrumentOptions=options;
+  }
+  sizeInstrument.value=instrumentChoice.value;
+  updateSessionClock();
+  renderSize();
+});
 $('universal-size').addEventListener('input',renderSize);
 $('rrForm').addEventListener('input',renderSize);
 $('rrClear').addEventListener('click',()=>queueMicrotask(renderSize));
