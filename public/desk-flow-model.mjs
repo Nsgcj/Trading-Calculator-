@@ -1,5 +1,5 @@
 import { calculateRiskReward } from './risk-reward.mjs';
-import { sizePosition, roundQuantityDown } from './engine.mjs';
+import { sizePosition, roundQuantityDown, resolveSizingSpec, hyperliquidBTCTick, isHyperliquidBTC } from './engine.mjs';
 import { computeSheet } from './compound-sheet.mjs';
 
 const present = value => value !== undefined && value !== null && value !== '';
@@ -26,20 +26,6 @@ export function allocation(input = {}) {
 
 export const isPerpetual = instrument => /perpetual|perp|linear swap/i.test(instrument?.asset??'')
   || ['vest','hyperliquid','perp-custom','bybit-linear','binance-linear'].includes(instrument?.platform);
-
-export const isHyperliquidBTC = instrument => instrument?.id==='hyperliquid-btc'
-  && instrument.platform==='hyperliquid' && instrument.symbol==='BTC' && instrument.unit==='BTC';
-
-// BTC's venue metadata was checked on 2026-12-06 (szDecimals = 5).
-// https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size
-// With one allowed decimal and five significant figures, sub-$10k BTC uses $0.10;
-// at $10k and above whole-dollar prices are valid via the integer exception.
-const hyperliquidBTCTick = price => price>=10000 ? 1 : 0.1;
-function hyperliquidBTCSpecs(instrument, stop) {
-  return {...instrument,tickSize:hyperliquidBTCTick(stop),pointValueQuote:1,
-    quoteToUSD:ok(Number(instrument.quoteToUSD),0.000001)?Number(instrument.quoteToUSD):1,
-    quantityStep:0.00001,minQuantity:0.00001,minNotionalQuote:10};
-}
 
 export const nativeOrderType = instrument => isPerpetual(instrument)?'perp'
   : instrument?.platform==='futures' || instrument?.unit==='lots'?'prop':null;
@@ -70,7 +56,7 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose your venue’s perpetual contract, not the futures or spot version.'};
   if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'A perpetual is still selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
   const autoHyperliquid=isHyperliquidBTC(instrument);
-  if (autoHyperliquid) instrument=hyperliquidBTCSpecs(instrument,stop);
+  if (autoHyperliquid) instrument=resolveSizingSpec(instrument,stop);
   if (!['tickSize','pointValueQuote','quoteToUSD','quantityStep','minQuantity'].every(key=>Number.isFinite(Number(instrument[key]))&&Number(instrument[key])>0)
     || Number(instrument.minQuantity)<Number(instrument.quantityStep)-1e-10) {
     return {...out,state:'spec',issue:`${instrument.symbol} · ${instrument.name??instrument.platform??'Custom'} is missing valid contract specs. Pick your venue’s preset above, or enter the venue’s specs under Accounts, presets & advanced sizing.`};
@@ -140,7 +126,7 @@ export function sheetChoices(library) {
         amount:amount(account.risk), minimum:amount(account.minimum), losses:amount(sheet.values?.sheetLosses), keep:amount(sheet.values?.sheetKeep)});
       if (!ok(report.risk,0.000001) || report.blocked) return [];
       const label=[sheet.batch?.name,sheet.name||'Sheet '+(sheetIndex+1),account.name||'Account '+(rowIndex+1)].filter(Boolean).join(' · ');
-      return [{label,equity,room,goal,dollars:report.risk}];
+      return [{key:JSON.stringify([sheet.id??sheetIndex,account.rowId??rowIndex]),label,equity,room,goal,dollars:report.risk}];
     });
   });
 }
