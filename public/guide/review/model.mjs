@@ -31,3 +31,20 @@ export function reviewEdits(record,draft){
  const conflicts=Object.keys(edited).filter(field=>record[field]!==draft.base[field]);
  return {edited,conflicts};
 }
+
+const reviewTemplate = `Plan vs. actual
+Mode (paper / live):
+Session and intended hold (scalp / intraday / swing):
+Planned exit and invalidation:
+Actual exit and reason:
+Followed the plan? What differed?
+Gross P&L:
+Total costs not already included:
+Net P&L (leave blank if costs are unknown):
+One thing to repeat or change:`;
+
+export function appendReviewTemplate(notes, limit = 4000){
+ if(typeof notes !== 'string' || notes.includes(reviewTemplate)) return null;
+ const next = notes+(notes.trim() ? '\n\n' : '')+reviewTemplate;
+ return next.length<=limit ? next : null;
+}

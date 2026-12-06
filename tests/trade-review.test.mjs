@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entriesForSetup,matchingSetups,reviewEdits} from '../public/guide/review/model.mjs';
+import {appendReviewTemplate,entriesForSetup,matchingSetups,reviewEdits} from '../public/guide/review/model.mjs';
 import {savedZoneId,updateZoneEntries,zoneEntryKey} from '../public/guide/zones/entry-log.mjs';
 
 const storage=()=>{
@@ -35,4 +35,15 @@ test('saving only replaces edited fields and detects a conflict with newer synce
  assert.deepEqual(reviewEdits({...old,notes:'Changed elsewhere'},{
   base:{outcome:'invalidated',notes:'Original'},outcome:'invalidated',notes:'Edited',
  }),{edited:{notes:'Edited'},conflicts:['notes']});
+});
+
+
+test('plan versus actual prompt preserves old notes and keeps unknown costs blank',()=>{
+ const result=appendReviewTemplate('Existing notes, unchanged');
+ assert.ok(result.startsWith('Existing notes, unchanged\n\n'));
+ assert.match(result,/Mode \(paper \/ live\):/);
+ assert.match(result,/Net P&L \(leave blank if costs are unknown\):/);
+ assert.equal(appendReviewTemplate(result),null);
+ assert.equal(appendReviewTemplate('x'.repeat(3999)),null);
+ assert.match(appendReviewTemplate(''),/^Plan vs\. actual/);
 });

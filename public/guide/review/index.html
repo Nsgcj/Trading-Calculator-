@@ -40,6 +40,8 @@
 <form id="reviewForm">
 <label class="guide-field">Setup outcome<select id="reviewOutcome"><option value="open">Open</option><option value="played-out">Played out</option><option value="invalidated">Invalidated</option></select></label>
 <label class="guide-field">Review notes<textarea id="reviewNotes" maxlength="4000" rows="5" placeholder="What happened? Would you plan it differently next time?"></textarea></label>
+<p class="review-muted">Keep the setup outcome separate from how well you followed the plan. A loss doesn’t automatically mean a mistake.</p>
+<button class="guide-secondary" id="reviewAddTemplate" type="button">Add plan vs. actual template</button>
 <button class="guide-primary" id="reviewSave" type="submit">Save outcome and notes</button>
 <p id="reviewStatus" class="review-muted" role="status"></p>
 </form>
