@@ -51,10 +51,14 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
     const relation=side==='short'?'above':'below';
     return {...out,state:'stop',issue:`For a ${side}, use a stop ${relation} your ${entry.toLocaleString('en-US')} entry. Your stop is ${stop.toLocaleString('en-US')}. No size calculated.`};
   }
-  if (!instrument?.id) return {...out,state:'instrument',issue:'Choose an instrument in the Trade Planner.'};
+  if (!instrument?.id) return {...out,state:'instrument',issue:'Choose a sizing instrument and venue.'};
   const isPerp=isPerpetual(instrument);
-  if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose a perpetual contract in the Trade Planner, not the futures or spot version.'};
-  if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'The Trade Planner still has a perpetual selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
+  if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose your venue’s perpetual contract, not the futures or spot version.'};
+  if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'A perpetual is still selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
+  if (!['tickSize','pointValueQuote','quoteToUSD','quantityStep','minQuantity'].every(key=>Number.isFinite(Number(instrument[key]))&&Number(instrument[key])>0)
+    || Number(instrument.minQuantity)<Number(instrument.quantityStep)-1e-10) {
+    return {...out,state:'spec',issue:`${instrument.symbol} · ${instrument.name??instrument.platform??'Custom'} is missing valid contract specs. Pick your venue’s preset above, or enter the venue’s specs under Accounts, presets & advanced sizing.`};
+  }
   const leverage=amount(input.leverage), cash=amount(input.buyingPower), freeMargin=amount(input.freeMargin);
   if (input.type==='perp' && leverage!==undefined && !ok(leverage,1)) return {...out,state:'blocked',issue:'Enter leverage of at least 1× or leave it blank.'};
   if (input.type==='perp' && freeMargin!==undefined && !ok(freeMargin)) return {...out,state:'blocked',issue:'Enter nonnegative available margin or leave it blank.'};
