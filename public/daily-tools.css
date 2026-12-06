@@ -1,0 +1,30 @@
+.daily-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+  max-width: 34rem;
+  margin: .65rem 0 .9rem;
+}
+.daily-tools a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .35rem .2rem;
+  border: 1px solid #385b63;
+  border-radius: .55rem;
+  background: #142c33;
+  color: #d3f8f2;
+  text-align: center;
+  font-size: clamp(.75rem, 3.4vw, .95rem);
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.daily-tools a:hover, .daily-tools a[aria-current="page"] {
+  border-color: #7adaca;
+  background: #1a3e43;
+}
+.daily-tools a:focus-visible {
+  outline: 2px solid #7adaca;
+  outline-offset: 2px;
+}
