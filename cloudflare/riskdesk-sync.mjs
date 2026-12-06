@@ -25,7 +25,8 @@ export function createWorker({ fetchIdentity = fetch, openDatabase = connect, lo
           try {
             result = await fetchIdentity(IDENTITY_USER, {
               headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-              redirect: 'error',
+              // Workers may reject redirect:'error'; a manual 3xx fails the response.ok check.
+              redirect: 'manual',
               cache: 'no-store',
               signal: AbortSignal.timeout(5000)
             });
@@ -43,17 +44,6 @@ export function createWorker({ fetchIdentity = fetch, openDatabase = connect, lo
           if (user?.id !== env.RISKDESK_IDENTITY_USER_ID) return reject('owner_mismatch');
           if (!user.confirmed_at) return reject('confirmation_missing');
           return { id: user.id };
-          const result = await fetchIdentity(IDENTITY_USER, {
-            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-            // Workers rejects redirect:'error' at runtime on older compatibility dates.
-            // Never follow redirects from the pinned Identity endpoint; !result.ok rejects 3xx.
-            redirect: 'manual',
-            cache: 'no-store',
-            signal: AbortSignal.timeout(5000)
-          });
-          if (!result.ok) return null;
-          const user = await result.json();
-          return user.id === env.RISKDESK_IDENTITY_USER_ID && user.confirmed_at ? { id: user.id } : null;
         },
         openRepository: () => openDatabase(env.RISKDESK_DB)
       });
