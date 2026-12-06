@@ -27,6 +27,20 @@ export function allocation(input = {}) {
 export const isPerpetual = instrument => /perpetual|perp|linear swap/i.test(instrument?.asset??'')
   || ['vest','hyperliquid','perp-custom','bybit-linear','binance-linear'].includes(instrument?.platform);
 
+export const isHyperliquidBTC = instrument => instrument?.id==='hyperliquid-btc'
+  && instrument.platform==='hyperliquid' && instrument.symbol==='BTC' && instrument.unit==='BTC';
+
+// BTC's venue metadata was checked on 2026-12-06 (szDecimals = 5).
+// https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size
+// With one allowed decimal and five significant figures, sub-$10k BTC uses $0.10;
+// at $10k and above whole-dollar prices are valid via the integer exception.
+const hyperliquidBTCTick = price => price>=10000 ? 1 : 0.1;
+function hyperliquidBTCSpecs(instrument, stop) {
+  return {...instrument,tickSize:hyperliquidBTCTick(stop),pointValueQuote:1,
+    quoteToUSD:ok(Number(instrument.quoteToUSD),0.000001)?Number(instrument.quoteToUSD):1,
+    quantityStep:0.00001,minQuantity:0.00001,minNotionalQuote:10};
+}
+
 export const nativeOrderType = instrument => isPerpetual(instrument)?'perp'
   : instrument?.platform==='futures' || instrument?.unit==='lots'?'prop':null;
 
@@ -55,6 +69,8 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   const isPerp=isPerpetual(instrument);
   if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose your venue’s perpetual contract, not the futures or spot version.'};
   if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'A perpetual is still selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
+  const autoHyperliquid=isHyperliquidBTC(instrument);
+  if (autoHyperliquid) instrument=hyperliquidBTCSpecs(instrument,stop);
   if (!['tickSize','pointValueQuote','quoteToUSD','quantityStep','minQuantity'].every(key=>Number.isFinite(Number(instrument[key]))&&Number(instrument[key])>0)
     || Number(instrument.minQuantity)<Number(instrument.quantityStep)-1e-10) {
     return {...out,state:'spec',issue:`${instrument.symbol} · ${instrument.name??instrument.platform??'Custom'} is missing valid contract specs. Pick your venue’s preset above, or enter the venue’s specs under Accounts, presets & advanced sizing.`};
@@ -75,7 +91,10 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
     ...costs,account,instrument,side,riskFraction:Math.min(1,model.cap/(model.account.equity-model.account.floor)),dollarCap:model.cap,
     entry,stopMode:'price',stopInput:stop,targetMode:'none',
   });
-  const rr=target===undefined?null:ok(target,0.000001)?calculateRiskReward({entry,stop,target,direction:side}):{status:'invalid',message:'Enter a positive target price.'};
+  // Do not overstate the reward for targets between the venue's allowed price levels.
+  const tick=ok(target,0.000001)&&autoHyperliquid ? hyperliquidBTCTick(target) : undefined;
+  const targetAtTick=tick ? Number(((side==='short'?Math.ceil(target/tick-1e-9):Math.floor(target/tick+1e-9))*tick).toPrecision(14)) : target;
+  const rr=target===undefined?null:ok(target,0.000001)?calculateRiskReward({entry,stop,target:targetAtTick,direction:side}):{status:'invalid',message:'Enter a positive target price.'};
   const math=result.orderMath;
   const actual=amount(input.checkQty);
   let preview, checkIssue;
@@ -102,9 +121,9 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   const marginShort=Number.isFinite(margin)&&freeMargin!==undefined&&margin>freeMargin+1e-9;
   const overRisk=Boolean(preview&&preview.risk>model.cap*(1+1e-10));
   const qtyOver=Boolean(preview&&account.maxQuantity!==undefined&&preview.quantity>account.maxQuantity+1e-10);
-  return {...out, side, result, preview, reward, overRisk, qtyOver, checkIssue,
+  return {...out, side, result, autoHyperliquid, sizingInstrument:instrument, preview, reward, overRisk, qtyOver, checkIssue,
     state:overRisk?'over-risk':marginShort?'margin-short':qtyOver?'blocked':preview?'planned':Number.isFinite(result.quantity)?'sized':'blocked',
-    targetIssue:rr?.status==='invalid'?rr.message:undefined, margin, marginShort,
+    targetIssue:rr?.status==='invalid'?rr.message:targetAtTick!==target&&Number.isFinite(targetAtTick)?'Reward uses the venue-aligned target of '+targetAtTick.toLocaleString('en-US')+'.':undefined, margin, marginShort,
     freeMargin:input.type==='perp'?freeMargin:undefined,
     balance:input.type==='personal'&&spot?available:undefined};
 

@@ -2,7 +2,7 @@ import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
 import { autoSession, deviceTimeZone, localSessionTime } from './auto-session.mjs';
 import { getSessionPlays } from './planner/session-plays.mjs';
 import { DEFAULT_INSTRUMENTS, usd, fmt } from './engine.mjs';
-import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './desk-flow-model.mjs';
+import { sheetChoices, planSize, compareNativeRisk, nativeOrderType, isHyperliquidBTC } from './desk-flow-model.mjs';
 
 import { fetchContractSpec, supportsContractLookup } from './contract-specs.mjs';
 
@@ -63,7 +63,7 @@ function renderComparison(fields,primary) {
   $('flowCompareStatus').textContent=comparePending?'Checking venue specifications…':
     (result.overRisk?'Minimum order shown for planning only. No size fits the cap.':result.issue||shown?.errors?.join(' ')||'Rounded down to the venue’s valid order increment.')+
     (Number.isFinite(minimum)?' Minimum order risk at this stop: '+money(minimum)+'.':'')+
-    (warning?' '+warning:'');
+    (warning&&!result.autoHyperliquid?' '+warning:'');
 }
 compareChoice.addEventListener('change',async()=>{
   compareRequest?.abort();
@@ -90,8 +90,9 @@ function renderSize() {
   const fields = {type:$('flowType').value,equity:read('flowEquity'),room:read('flowRoom'),percent:read('flowPct'),
     dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),leverage:read('flowLeverage'),freeMargin:read('flowFreeMargin'),checkQty:read('flowCheckQty'),buyingPower:read('flowCash')};
   const levels = {entry:read('rrEntry'),stop:read('rrStop'),target:read('rrTarget'),direction:$('rrSide').value};
-  const instrument = currentInstrument();
-  const report = planSize(fields,levels,instrument,{slippageTicks:read('flowSlip'),spreadTicks:read('flowSpread'),feePerUnit:read('flowFee')});
+  const picked = currentInstrument();
+  const report = planSize(fields,levels,picked,{slippageTicks:read('flowSlip'),spreadTicks:read('flowSpread'),feePerUnit:read('flowFee')});
+  const instrument=report.sizingInstrument??picked;
   const result = pending ? undefined : (report.preview??report.result);
   const badge=$('flowTicketStatus');
   const blocked=report.state==='blocked'||report.state==='instrument'||report.state==='stop';
@@ -99,7 +100,9 @@ function renderSize() {
   const showVestOption=fields.type==='perp' && instrument?.reference==='BTC'
     && ['perp-custom','custom'].includes(instrument.platform);
   $('flowUseVestBTC').hidden=!showVestOption;
-  paint('flowSpecHelp',showVestOption
+  paint('flowSpecHelp',isHyperliquidBTC(picked)
+    ? 'BTC contract rules are automatic: 0.00001 BTC increments and $10 minimum order value. No manual specs needed.'
+    : showVestOption
     ? 'Trading on Vest? Pick Vest BTC-PERP. For another venue, select that venue’s exact contract.'
     : 'Choose the exact contract shown at your venue. Changing it keeps your trade prices; check that they match the new market.');
   const sized=Number.isFinite(result?.quantity);
@@ -127,9 +130,9 @@ function renderSize() {
   const minimum=report.result?.orderMath?.minimumRisk??result?.minimumUnitRisk;
   if (!pending && !sized && Number.isFinite(minimum)) $('flowSizeStatus').textContent += ' Minimum order risk at this stop: '+money(minimum)+'.';
   const warning=report.result?.warnings?.find(message=>/specification NOT verified/.test(message)) || (report.preview&&!instrument?.verified?'Venue specification is not verified. Check the order increment and point value.':'');
-  if (warning && !result?.errors?.length) $('flowSizeStatus').textContent += ' '+warning;
+  if (!report.autoHyperliquid && warning && !result?.errors?.length) $('flowSizeStatus').textContent += ' '+warning;
   $('flowExecution').hidden=!sized;
-  $('flowContract').textContent=sized ? (report.side==='short'?'Short ':'Long ')+instrument.symbol+' · minimum '+fmt(Number(instrument.minQuantity),12)+' · increment '+fmt(Number(instrument.quantityStep),12)+' '+instrument.unit : '';
+  $('flowContract').textContent=sized ? (report.side==='short'?'Short ':'Long ')+instrument.symbol+(report.autoHyperliquid?' · Hyperliquid · $10 minimum order value':' · minimum '+fmt(Number(instrument.minQuantity),12))+' · increment '+fmt(Number(instrument.quantityStep),12)+' '+instrument.unit : '';
   $('flowAppliedStop').textContent=sized ? 'Modeled stop: '+fmt(result.stop,10)+' · risk per '+quantityUnit(instrument.unit,1)+': '+money(result.perUnitLoss) : '';
   $('flowExposure').textContent=sized&&Number.isFinite(result.notionalUSD)?'Position value: '+money(result.notionalUSD)+
     (Number.isFinite(report.margin)?' · estimated initial margin: '+money(report.margin):fields.type==='perp'?' · enter leverage to estimate initial margin':''):'';
