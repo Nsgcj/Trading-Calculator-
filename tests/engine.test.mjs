@@ -426,3 +426,72 @@ test('first-session sizing honors platform activation without shifting the conte
     assert.equal(result.quantity, 250, now);
   }
 });
+
+test('structural stops immediately outside a tick still snap outward', () => {
+  const long = sizePosition({...base, stopInput: 24969.99999999999, riskFraction: 0.6});
+  const short = sizePosition({...base, side: 'short', stopInput: 25030.00000000001, riskFraction: 0.6});
+  assert.equal(long.stop, 24969.75);
+  assert.equal(short.stop, 25030.25);
+});
+
+test('a position cap just below a legal increment cannot round up', () => {
+  const result = sizePosition({...base, account: {...account, maxQuantity: 0.19999999999999}, riskFraction: 0.6});
+  assert.equal(result.quantity, 0.19);
+});
+
+test('an off-step fixed size cannot pass by tolerance', () => {
+  const result = sizePosition({...budgetStop, plannedQuantity: 0.13000000000001});
+  assert.equal(result.status, 'BLOCKED');
+  assert.match(result.errors[0], /quantity increment/);
+});
+
+test('manual JPY conversion produces USD risk from decimal pip distance', () => {
+  const usdJpy = DEFAULT_INSTRUMENTS.find(spec => spec.symbol === 'USDJPY');
+  const result = sizePosition({
+    ...base, account: {...account, platform: 'custom'},
+    instrument: {...usdJpy, quoteToUSD: 0.0065, verified: true},
+    entry: 150, stopMode: 'pips', stopInput: 10, dollarCap: 5.85, riskFraction: 0.6,
+  });
+  assert.equal(result.quantity, 0.09);
+  assert.equal(result.risk, 5.85);
+  assert.equal(result.stop, 149.9);
+});
+
+const lookupNow = Date.UTC(2026, 11, 6);
+for (const [label, lookupAt, status] of [
+  ['fresh', lookupNow - 86399999, 'CALCULATED'],
+  ['expired', lookupNow - 86400000, 'VERIFY'],
+  ['future', lookupNow + 1, 'VERIFY'],
+  ['malformed', 'unknown', 'VERIFY'],
+  ['zero timestamp', 0, 'VERIFY'],
+]) {
+  test(`contract lookup ${label} returns ${status}`, () => {
+    const result = sizePosition({...base, instrument: {...instrument, lookupAt}, now: lookupNow, riskFraction: 0.6});
+    assert.equal(result.status, status);
+  });
+}
+
+for (const step of [0.01, 0.001, 0.0001, 0.00001, 1]) {
+  for (const increments of [1, 2, 3, 10, 19, 20]) {
+    const exactQuantity = Number((step * increments).toPrecision(12));
+    const budget = Number((exactQuantity * 30).toPrecision(12));
+    const boundary = {
+      ...base, account: {...account, equity: 2000, floor: 0},
+      instrument: {...instrument, quantityStep: step, minQuantity: step}, riskFraction: 0.6,
+    };
+    test(`step ${step}: exact budget admits ${increments} increments`, () => {
+      const result = sizePosition({...boundary, dollarCap: budget});
+      assert.equal(result.quantity, exactQuantity);
+      assert.equal(result.risk, budget);
+    });
+    test(`step ${step}: just under budget for ${increments} increments rounds down`, () => {
+      const dollarCap = budget - budget * 1e-13;
+      const result = sizePosition({...boundary, dollarCap});
+      if (increments === 1) assert.equal(result.status, 'BLOCKED');
+      else {
+        assert.equal(result.quantity, Number((step * (increments - 1)).toPrecision(12)));
+        assert.ok(result.risk <= dollarCap);
+      }
+    });
+  }
+}
