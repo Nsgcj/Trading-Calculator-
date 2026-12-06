@@ -1,4 +1,5 @@
 import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
+import { autoSession, deviceTimeZone, localSessionTime } from './auto-session.mjs';
 import { getSessionPlays } from './planner/session-plays.mjs';
 import { DEFAULT_INSTRUMENTS, usd, fmt } from './engine.mjs';
 import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './desk-flow-model.mjs';
@@ -9,8 +10,29 @@ const $ = id => document.getElementById(id);
 const read = id => $(id).validity.badInput ? NaN : $(id).value === '' ? undefined : $(id).valueAsNumber;
 const quantityUnit=(unit,n)=>n===1?({contracts:'contract',shares:'share',lots:'lot',units:'unit'}[unit]??unit):unit;
 const money = x => Number.isFinite(x) ? usd(x) : '—';
-const sessions = SESSION_DEFINITIONS.filter(s => getSessionPlays(s.id).length);
-const formatET = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const sessions = [...SESSION_DEFINITIONS.filter(s => getSessionPlays(s.id).length)
+  .map(s=>s.id==='crypto-spot'?{...s,name:'Crypto spot / perpetuals'}:s),
+  {id:'cme-fx',name:'CME FX futures'},
+  {id:'cme-crypto',name:'CME crypto futures',continuous:true}];
+let manualSession=false, clockKey, clockReading;
+const paint=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
+function updateSessionClock(force=false) {
+  const now=new Date(), zone=deviceTimeZone(), instrument=currentInstrument();
+  const key=[Math.floor(now.getTime()/60000),zone,instrument?.id,instrument?.symbol,instrument?.platform,instrument?.asset].join('|');
+  if(!force&&key===clockKey)return;
+  clockKey=key;clockReading=autoSession(instrument,now,zone);
+  const c=clockReading;
+  paint('flowLocalTime',c.time+' · '+c.timeZone+(c.localWeekend?' · Local weekend':''));
+  paint('flowMarketStatus',c.market+' · '+c.status);
+  paint('flowMarketStage',c.stage+(c.note?' · '+c.note:''));
+  paint('flowMarketTransition',c.transition?c.transitionLabel+': '+localSessionTime(c.transition,c.timeZone):'');
+  paint('flowSelectionMode',manualSession?'Manual planning window. Market clock stays live.':'Automatic planning window');
+  $('flowResumeAuto').hidden=!manualSession;
+  const next=c.sessionId??'';
+  const changed=!manualSession&&session.value!==next;
+  if(changed)session.value=next;
+  planDetails(changed);
+}
 const session = $('flowSession'), play = $('flowPlay');
 const instrumentChoice = $('quickInstrument'), sheet = $('flowSheet');
 let instrument, pending = false, choices = [];
@@ -117,13 +139,13 @@ function planDetails(reset = false) {
   if(reset) play.replaceChildren(new Option(definition?'Choose a play':'Choose a session first',''),...plays.map((p,i)=>new Option(p.name,String(i))));
   const p=play.value===''?null:plays[Number(play.value)];
   $('flowPlayHint').textContent=p ? p.watchFor+' Invalidation: '+p.invalidatedBy : '';
-  if(!definition){$('flowSessionHint').textContent='Pick a window to see its time, watchlist and plays.';return;}
-  const schedule=getSchedule(new Date(),{kind:definition.kind});
-  const instance=[...schedule.active,...schedule.upcoming,...schedule.next].find(x=>x.id===definition.id);
+  if(!definition){paint('flowSessionHint',manualSession?'Pick a planning window.':'No active planning window selected. You can still choose one to prepare.');return;}
+  const schedule=definition.continuous?null:getSchedule(new Date(),{id:definition.id});
+  const instance=schedule?.active[0]??schedule?.next[0];
   const timing=definition.continuous?'Continuous reference window.':instance
-    ? formatET.format(instance.start)+' to '+formatET.format(instance.end)+'.' : 'See the session clock for the next date.';
+    ? localSessionTime(instance.start,clockReading?.timeZone??deviceTimeZone())+' to '+localSessionTime(instance.end,clockReading?.timeZone??deviceTimeZone())+'.' : 'See the session clock for the next date.';
   const assets=(definition.assets??[]).map(x=>x.symbol).filter(Boolean).join(', ');
-  $('flowSessionHint').textContent=timing+(assets?' Watchlist: '+assets+'.':'');
+  paint('flowSessionHint',timing+(assets?' Watchlist: '+assets+'.':''));
 }
 
 function readSheets() {
@@ -135,9 +157,13 @@ function readSheets() {
   $('flowSheetNotice').textContent=choices.length ? 'Uses a single account’s modeled risk and saved drawdown. Verify that the figures are current.' : 'No usable individual sheet saved in this browser. Create one in Compound Sheets, or enter your numbers above.';
 }
 session.append(...sessions.map(x=>new Option(x.name,x.id)));
-session.addEventListener('change',()=>planDetails(true));
+session.addEventListener('change',()=>{manualSession=!!session.value;updateSessionClock(true);planDetails(true);});
+$('flowResumeAuto').addEventListener('click',()=>{manualSession=false;updateSessionClock(true);});
+setInterval(updateSessionClock,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSessionClock(true);});
+window.addEventListener('focus',()=>updateSessionClock(true));
 play.addEventListener('change',()=>planDetails());
-window.addEventListener('riskdesk:instrument-changed',event=>{({instrument,pending}=event.detail);renderSize();});
+window.addEventListener('riskdesk:instrument-changed',event=>{({instrument,pending}=event.detail);updateSessionClock();renderSize();});
 $('universal-size').addEventListener('input',renderSize);
 $('rrForm').addEventListener('input',renderSize);
 $('rrClear').addEventListener('click',()=>queueMicrotask(renderSize));
@@ -158,5 +184,5 @@ $('flowUseSheet').addEventListener('click',()=>{
 const openLegacy=()=>{if(location.hash==='#quick-size')$('desk-settings').open=true;};
 window.addEventListener('hashchange',openLegacy);
 window.addEventListener('pageshow',readSheets);
-openLegacy();planDetails(true);readSheets();renderSize();
+openLegacy();planDetails(true);updateSessionClock(true);readSheets();renderSize();
 window.dispatchEvent(new Event('riskdesk:request-instrument'));

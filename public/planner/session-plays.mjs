@@ -178,6 +178,7 @@ const playsById = new Map([
   ['macro-premarket', macro],
   ['new-york', macro],
   ['cme-metals', macro],
+  ['cme-fx', macro],
   ['ny-equity-window', opening],
   ['cash-open-overlap', [...opening, dayTwoRejection, dayTwoContinuation]],
   ['us-equities', opening],
@@ -190,6 +191,7 @@ const playsById = new Map([
   ['ny-close', closing],
   ['power-hour', closing],
   ['crypto-spot', crypto],
+  ['cme-crypto', crypto],
 ]);
 
 export function getSessionPlays(id) {

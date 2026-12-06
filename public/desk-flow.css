@@ -23,3 +23,8 @@
 .flow-result-notice{font-size:.95rem}
 .flow-execution p{font-size:.88rem;margin:.45rem 0}
 @media(max-width:500px){.flow-output{grid-template-columns:repeat(2,minmax(0,1fr))}.flow-output dd{overflow-wrap:anywhere}}
+
+.flow-clock{border:1px solid #36576b;border-radius:.65rem;padding:.55rem .75rem;margin:.65rem 0 .8rem}
+.flow-clock p{margin:.2rem 0;overflow-wrap:anywhere}
+.flow-clock p:empty{display:none}
+.flow-clock .flow-market-status{color:#c5ede7;font-weight:750}

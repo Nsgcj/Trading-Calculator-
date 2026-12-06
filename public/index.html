@@ -34,11 +34,18 @@
         <div class="section-kicker">STEP 1</div>
         <h2 id="flowPlanTitle">Trade Planner</h2>
         <p>Choose what, when, and how before picking your dollar risk.</p>
+        <div class="flow-clock" aria-label="Market and session clock">
+          <p id="flowLocalTime" class="micro-note"></p>
+          <p id="flowMarketStatus" class="flow-market-status" role="status"></p>
+          <p id="flowMarketStage" class="micro-note"></p>
+          <p id="flowMarketTransition" class="micro-note"></p>
+        </div>
         <div class="flow-fields">
                       <div class="field"><label for="quickInstrument">Instrument</label><select id="quickInstrument"></select></div>
-          <div class="field"><label for="flowSession">Session / window</label><select id="flowSession"><option value="">Choose a session</option></select></div>
+          <div class="field"><label for="flowSession">Session / window</label><select id="flowSession"><option value="">Auto: no active planning window</option></select></div>
           <div class="field"><label for="flowPlay">Play to watch</label><select id="flowPlay"><option value="">Choose a session first</option></select></div>
         </div>
+        <div class="flow-shortcuts"><span class="micro-note" id="flowSelectionMode">Auto session</span><button type="button" id="flowResumeAuto" class="link-button" hidden>Use automatic session</button></div>
         <p class="micro-note" id="flowSessionHint" role="status"></p>
         <p class="micro-note" id="flowPlayHint" role="status"></p>
         <div class="flow-shortcuts"><a href="#risk-reward">Continue to risk and size ↓</a><a href="./planner/">Session clock &amp; playbook</a><a href="./guide/zones/">Mark chart zones</a></div>
