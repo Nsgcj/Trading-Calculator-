@@ -1,5 +1,6 @@
 import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
 import { autoSession, deviceTimeZone, localSessionTime } from './auto-session.mjs';
+import { cmClockReference } from './cm-clock-reference.mjs';
 import { getSessionPlays } from './planner/session-plays.mjs';
 import { DEFAULT_INSTRUMENTS, usd, fmt, isHyperliquidBTC } from './engine.mjs';
 import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './desk-flow-model.mjs';
@@ -45,6 +46,9 @@ function updateSessionClock(force=false) {
   paint('flowMarketStatus',c.market+' · '+c.status);
   paint('flowMarketStage',c.stage+(c.note?' · '+c.note:''));
   paint('flowMarketTransition',c.transition?c.transitionLabel+': '+localSessionTime(c.transition,c.timeZone):'');
+  const cm=cmClockReference(now,instrument);
+  paint('flowCMClock',[cm.status,cm.stage,cm.window===cm.stage?.replace(/^S[0-9] /,'')?'':cm.window].filter(Boolean).join(' · '));
+
   paint('flowSelectionMode',manualSession?'Manual planning window. Market clock stays live.':'Automatic planning window');
   $('flowResumeAuto').hidden=!manualSession;
   const next=c.sessionId??'';
