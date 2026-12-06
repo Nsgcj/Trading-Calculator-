@@ -81,6 +81,9 @@
 
         <section id="universal-size" class="panel desk-step" aria-labelledby="flowSizeTitle">
           <h3 id="flowSizeTitle">Dollar Risk &amp; Size</h3>
+          <div class="field"><label for="flowSizeInstrument">Sizing instrument &amp; venue</label><select id="flowSizeInstrument" aria-describedby="flowSpecHelp"></select>
+            <small id="flowSpecHelp">Choose the exact contract you see at your venue. Spot and perpetuals can size differently.</small></div>
+          <button type="button" id="flowUseVestBTC" class="quick-copy" hidden>Use Vest BTC-PERP</button>
           <div class="flow-fields">
             <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop (futures / FX lots)</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
             <div class="field"><label for="flowEquity">Current equity (USD)</label><input id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
