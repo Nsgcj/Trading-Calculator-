@@ -146,3 +146,24 @@ test('planned and venue-minimum quantities are labeled without becoming eligible
  assert.match(planSize({...input,checkQty:.0001},levels,btc).checkIssue,/venue minimum/);
  assert.equal(planSize(input,{entry:90000,stop:91000,direction:'long'},btc).preview,undefined);
 });
+
+test('BTC sizing identifies an incomplete custom contract and sizes the Vest preset for the same prices',()=>{
+ const input={type:'perp',equity:512.49,room:20,dollars:5};
+ const prices={entry:43987,stop:42446,target:84836};
+ const custom=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='perp-custom-btc');
+ const error=planSize(input,prices,custom);
+ assert.equal(error.state,'spec');
+ assert.match(error.issue,/missing valid contract specs/);
+ assert.equal(error.result,undefined);
+ const vest=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='vest-btc');
+ const sized=planSize(input,prices,vest);
+ assert.equal(sized.state,'sized');
+ assert.equal(sized.result.quantity,0.0032);
+ assert.ok(Math.abs(sized.result.risk-4.9312)<1e-8);
+ assert.equal(sized.marginShort,false);
+ assert.ok(Math.abs(sized.reward-130.7168)<1e-8);
+ const checked=planSize({...input,checkQty:0.0033,leverage:25,freeMargin:5},prices,vest);
+ assert.equal(checked.preview.quantity,0.0033);
+ assert.equal(checked.overRisk,true);
+ assert.equal(checked.marginShort,true);
+});
