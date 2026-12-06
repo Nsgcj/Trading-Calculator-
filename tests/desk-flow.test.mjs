@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {allocation, planSize, sheetChoices} from '../public/desk-flow-model.mjs';
+import {allocation, compareNativeRisk, planSize, sheetChoices} from '../public/desk-flow-model.mjs';
 import {DEFAULT_INSTRUMENTS} from '../public/engine.mjs';
 
 const base={type:'prop',equity:10000,room:100,percent:0.5,dollars:25,goal:400};
@@ -41,7 +41,7 @@ test('individual compound selections carry modeled risk, not the whole drawdown'
    {name:'Example',equity:'500',room:'10',target:'20',basis:'room',risk:'10'},
    {name:'Below minimum',equity:'500',room:'10',target:'20',basis:'room',risk:'10',minimum:'2'},
  ]}]});
- assert.deepEqual(choice,{label:'Normal 2 · Example',equity:500,room:10,goal:20,dollars:1});
+ assert.deepEqual(choice,{key:'[0,0]',label:'Normal 2 · Example',equity:500,room:10,goal:20,dollars:1});
  assert.equal(sheetChoices({sheets:[{values:{compoundMode:'vest'},accounts:[]}]}).length,0);
 });
 
@@ -72,4 +72,115 @@ test('personal cash buying power can be tighter than the stop-risk budget',()=>{
  assert.equal(sized.result.risk,15);
  assert.equal(sized.balance,300);
  assert.equal(sized.result.notionalUSD,300);
+});
+
+test('a futures prop selection cannot silently keep the prior fractional perp',()=>{
+ const perp=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq');
+ const blocked=planSize(base,levels,perp);
+ assert.equal(blocked.state,'instrument');
+ assert.match(blocked.issue,/micro or mini futures symbol/);
+ assert.equal(blocked.result,undefined);
+ assert.equal(planSize(base,levels,mes).result.quantity,1);
+});
+
+test('same budget compares native increments without carrying over a different instrument quantity limit',()=>{
+ const mnq=DEFAULT_INSTRUMENTS.find(s=>s.id==='f-mnq');
+ const nq=DEFAULT_INSTRUMENTS.find(s=>s.id==='f-nq');
+ const perp=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-nq');
+ const budget={type:'perp',equity:10000,room:400,dollars:120,daily:75,maxQty:0.5};
+ const drawing={entry:27407,stop:27397};
+ const direct=planSize(budget,drawing,perp);
+ assert.equal(direct.cap,75);
+ assert.equal(direct.result.quantity,0.5);
+ const micro=compareNativeRisk(budget,drawing,mnq);
+ assert.equal(micro.cap,75);
+ assert.equal(micro.result.quantity,3);
+ assert.equal(micro.result.risk,60);
+ const mini=compareNativeRisk(budget,drawing,nq);
+ assert.equal(mini.state,'over-risk');
+ assert.equal(mini.preview.quantity,1);
+ assert.equal(mini.preview.risk,200);
+ assert.equal(mini.result.quantity,undefined);
+ assert.equal(mini.result.minimumUnitRisk,200);
+ const lot=DEFAULT_INSTRUMENTS.find(s=>s.symbol==='EURUSD');
+ const fx=compareNativeRisk(budget,{entry:1.1000,stop:1.0990},lot);
+ assert.equal(lot.unit,'lots');
+ assert.ok(fx.result.quantity>0 && fx.result.quantity<1);
+ assert.ok(fx.result.risk<=75);
+});
+
+test('BTC stop risk is independent of leverage and available margin',()=>{
+ const btc=DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-btc');
+ const levels={entry:90000,stop:89500,target:92400};
+ const input={type:'perp',equity:25,room:10,dollars:2.50,leverage:10};
+ const noMargin=planSize(input,levels,btc);
+ assert.equal(noMargin.result.quantity,.005);
+ assert.equal(noMargin.result.risk,2.5);
+ assert.equal(noMargin.reward,12);
+ assert.equal(noMargin.margin,45);
+ assert.equal(noMargin.marginShort,false);
+ assert.equal(noMargin.freeMargin,undefined);
+ const short=planSize({...input,freeMargin:20},levels,btc);
+ assert.equal(short.marginShort,true);
+ assert.equal(short.state,'margin-short');
+ assert.equal(short.result.quantity,.005);
+ assert.equal(short.result.risk,2.5);
+});
+test('planned and venue-minimum quantities are labeled without becoming eligible',()=>{
+ const btc={...DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-btc'),minNotionalQuote:100};
+ const levels={entry:90000,stop:89500,target:92400};
+ const input={type:'perp',equity:50,room:10,dollars:.5,leverage:10};
+ const r=planSize(input,levels,btc);
+ assert.equal(r.state,'over-risk');
+ assert.equal(r.preview.kind,'minimum');
+ assert.equal(r.preview.quantity,.0012);
+ assert.ok(Math.abs(r.preview.risk-.6)<1e-10);
+ assert.equal(r.result.quantity,undefined);
+ const planned=planSize({...input,checkQty:.005,freeMargin:20},levels,btc);
+ assert.equal(planned.state,'over-risk');
+ assert.equal(planned.preview.quantity,.005);
+ assert.equal(planned.preview.risk,2.5);
+ assert.equal(planned.reward,12);
+ assert.equal(planned.marginShort,true);
+ assert.match(planSize({...input,checkQty:.00501},levels,btc).checkIssue,/increment/);
+ assert.match(planSize({...input,checkQty:.0001},levels,btc).checkIssue,/venue minimum/);
+ assert.equal(planSize(input,{entry:90000,stop:91000,direction:'long'},btc).preview,undefined);
+});
+
+test('BTC sizing identifies an incomplete custom contract and sizes the Vest preset for the same prices',()=>{
+ const input={type:'perp',equity:500,room:20,dollars:5};
+ const prices={entry:44000,stop:42459,target:84849};
+ const custom=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='perp-custom-btc');
+ const error=planSize(input,prices,custom);
+ assert.equal(error.state,'spec');
+ assert.match(error.issue,/missing valid contract specs/);
+ assert.equal(error.result,undefined);
+ const vest=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='vest-btc');
+ const sized=planSize(input,prices,vest);
+ assert.equal(sized.state,'sized');
+ assert.equal(sized.result.quantity,0.0032);
+ assert.ok(Math.abs(sized.result.risk-4.9312)<1e-8);
+ assert.equal(sized.marginShort,false);
+ assert.ok(Math.abs(sized.reward-130.7168)<1e-8);
+ const checked=planSize({...input,checkQty:0.0033,leverage:25,freeMargin:5},prices,vest);
+ assert.equal(checked.preview.quantity,0.0033);
+ assert.equal(checked.overRisk,true);
+ assert.equal(checked.marginShort,true);
+});
+
+test('Hyperliquid BTC uses venue rules in the position ticket without manual specs',()=>{
+ const btc=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='hyperliquid-btc');
+ const fields={type:'perp',equity:500,room:20,dollars:5};
+ const prices={entry:44000,stop:42459,target:84849};
+ const report=planSize(fields,prices,btc);
+ assert.equal(report.state,'sized');
+ assert.equal(report.result.quantity,0.00324);
+ assert.ok(Math.abs(report.result.risk-4.99284)<1e-8);
+ assert.equal(report.sizingInstrument.tickSize,1);
+ assert.equal(report.result.orderMath.minimumQuantity,0.00023);
+ assert.equal(report.sizingInstrument.minNotionalQuote,10);
+ assert.equal(planSize(fields,{entry:9900,stop:9800.13},btc).sizingInstrument.tickSize,0.1);
+ assert.match(planSize(fields,{...prices,target:84849.9},btc).targetIssue,/84,849/);
+ assert.equal(planSize({...fields,checkQty:0.00325},prices,btc).overRisk,true);
+ assert.equal(planSize(fields,prices,DEFAULT_INSTRUMENTS.find(spec=>spec.id==='hyperliquid-eth')).state,'spec');
 });

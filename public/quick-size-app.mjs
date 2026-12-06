@@ -1,4 +1,4 @@
-import { MODES, fmt, usd } from './engine.mjs';
+import { MODES, fmt, usd, resolveSizingSpec } from './engine.mjs';
 import { buildQuickSizeGrid, sizeQuickDollars } from './quick-size.mjs';
 
 const byId = id => document.getElementById(id);
@@ -221,7 +221,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
   function update() {
     if (!current || !section.open) return;
     const contract = current.instrument;
-    const requiredEntry = Number(contract.minNotionalQuote) > 0;
+    const requiredEntry = Number(resolveSizingSpec(contract,current.entry).minNotionalQuote) > 0;
     const inheritedPrice = Number.isFinite(current.entry) && current.entry > 0 ? current.entry : undefined;
     const referencePrice = readOptional(entry) ?? inheritedPrice;
     entry.placeholder = inheritedPrice === undefined ? '' : String(inheritedPrice);

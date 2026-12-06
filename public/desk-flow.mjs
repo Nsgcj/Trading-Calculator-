@@ -1,32 +1,140 @@
 import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
+import { autoSession, deviceTimeZone, localSessionTime } from './auto-session.mjs';
 import { getSessionPlays } from './planner/session-plays.mjs';
-import { DEFAULT_INSTRUMENTS, usd, fmt } from './engine.mjs';
-import { sheetChoices, planSize } from './desk-flow-model.mjs';
+import { DEFAULT_INSTRUMENTS, usd, fmt, isHyperliquidBTC } from './engine.mjs';
+import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './desk-flow-model.mjs';
+
+import { positionCompoundKey, positionCompoundAccount } from './compound-sheet.mjs';
+import { fetchContractSpec, supportsContractLookup } from './contract-specs.mjs';
 
 const $ = id => document.getElementById(id);
 const read = id => $(id).validity.badInput ? NaN : $(id).value === '' ? undefined : $(id).valueAsNumber;
 const quantityUnit=(unit,n)=>n===1?({contracts:'contract',shares:'share',lots:'lot',units:'unit'}[unit]??unit):unit;
+// Keep this work-in-progress in the current tab, not in cloud sync or a URL.
+const draftKey='riskdesk-position-draft-v1';
+const draftFields=['rrEntry','rrStop','rrTarget','rrSide','flowType','flowEquity','flowRoom','flowPct','flowDollars',
+  'flowGoal','flowLeverage','flowFreeMargin','flowDaily','flowMaxQty','flowCheckQty','flowSlip','flowSpread','flowFee','flowCash'];
+const venueFields=['flowLeverage','flowFreeMargin','flowMaxQty','flowCheckQty','flowSlip','flowSpread','flowFee','flowCash'];
+function storeDraft() {
+  try {sessionStorage.setItem(draftKey,JSON.stringify({
+    instrument:instrumentChoice.value, fields:Object.fromEntries(draftFields.map(id=>[id,$(id).value]))
+  }));} catch {}
+}
+function restoreDraft() {
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(draftKey));
+    if (!saved?.fields || saved.instrument!==instrumentChoice.value) return;
+    for (const id of draftFields) if (typeof saved.fields[id]==='string') $(id).value=saved.fields[id];
+    $('rrForm').dispatchEvent(new Event('input'));
+  } catch {}
+}
 const money = x => Number.isFinite(x) ? usd(x) : '—';
-const sessions = SESSION_DEFINITIONS.filter(s => getSessionPlays(s.id).length);
-const formatET = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const sessions = [...SESSION_DEFINITIONS.filter(s => getSessionPlays(s.id).length)
+  .map(s=>s.id==='crypto-spot'?{...s,name:'Crypto spot / perpetuals'}:s),
+  {id:'cme-fx',name:'CME FX futures'},
+  {id:'cme-crypto',name:'CME crypto futures',continuous:true}];
+let manualSession=false, clockKey, clockReading;
+const paint=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
+function updateSessionClock(force=false) {
+  const now=new Date(), zone=deviceTimeZone(), instrument=currentInstrument();
+  const key=[Math.floor(now.getTime()/60000),zone,instrument?.id,instrument?.symbol,instrument?.platform,instrument?.asset].join('|');
+  if(!force&&key===clockKey)return;
+  clockKey=key;clockReading=autoSession(instrument,now,zone);
+  const c=clockReading;
+  paint('flowLocalTime',c.time+' · '+c.timeZone+(c.localWeekend?' · Local weekend':''));
+  paint('flowMarketStatus',c.market+' · '+c.status);
+  paint('flowMarketStage',c.stage+(c.note?' · '+c.note:''));
+  paint('flowMarketTransition',c.transition?c.transitionLabel+': '+localSessionTime(c.transition,c.timeZone):'');
+  paint('flowSelectionMode',manualSession?'Manual planning window. Market clock stays live.':'Automatic planning window');
+  $('flowResumeAuto').hidden=!manualSession;
+  const next=c.sessionId??'';
+  const changed=!manualSession&&session.value!==next;
+  if(changed)session.value=next;
+  planDetails(changed);
+}
 const session = $('flowSession'), play = $('flowPlay');
-const instrumentChoice = $('quickInstrument'), sheet = $('flowSheet');
-let instrument, pending = false, choices = [];
+const instrumentChoice = $('quickInstrument'), sizeInstrument = $('flowSizeInstrument'), sheet = $('flowSheet');
+function selectSizingInstrument(id) {
+  if (![...instrumentChoice.options].some(option=>option.value===id)) return;
+  instrumentChoice.value=id;
+  instrumentChoice.dispatchEvent(new Event('change'));
+}
+sizeInstrument.addEventListener('change',()=>selectSizingInstrument(sizeInstrument.value));
+$('flowUseVestBTC').addEventListener('click',()=>selectSizingInstrument('vest-btc'));
+let instrument, pending = false, choices = [], compoundSnapshot;
+$('flowSendCompound').addEventListener('click',()=>{
+  if (!compoundSnapshot) return;
+  try {sessionStorage.setItem(positionCompoundKey,JSON.stringify(compoundSnapshot));}
+  catch {$('flowCompoundNotice').textContent='Could not share this plan in this browser. Open Compound and enter your numbers there.';return;}
+  window.location.assign('./planner/compound/?from=position');
+});
 const currentInstrument = () => instrument?.id === instrumentChoice.value ? instrument : DEFAULT_INSTRUMENTS.find(value=>value.id===instrumentChoice.value);
+
+const compareChoice=$('flowCompareInstrument');
+compareChoice.append(...DEFAULT_INSTRUMENTS.filter(nativeOrderType).map(x=>new Option(
+  x.symbol+' · '+(x.platform==='futures'?'futures contracts':x.unit)+' · '+x.name,x.id)));
+let compareSpec, compareRequest, comparePending=false;
+function renderComparison(fields,primary) {
+  const next=compareSpec??DEFAULT_INSTRUMENTS.find(x=>x.id===compareChoice.value);
+  const result=compareNativeRisk(fields,{entry:read('flowCompareEntry'),stop:read('flowCompareStop')},next,{feePerUnit:read('flowCompareFee')});
+  const shown=comparePending?undefined:(result.preview??result.result);
+  const qty=shown?.quantity;
+  $('flowCompareCap').textContent=money(result.cap);
+  $('flowComparePrimary').textContent=primary;
+  $('flowCompareSize').textContent=Number.isFinite(qty)?fmt(qty,12)+' '+quantityUnit(next.unit,qty)+(result.overRisk?' · Over-risked':''):result.state==='blocked'?'No trade':'—';
+  $('flowCompareLoss').textContent=money(Number.isFinite(qty)?shown.risk:NaN);
+  const minimum=result.result?.orderMath?.minimumRisk??shown?.minimumUnitRisk;
+  const warning=shown?.warnings?.find(msg=>/specification NOT verified/.test(msg));
+  $('flowCompareStatus').textContent=comparePending?'Checking venue specifications…':
+    (result.overRisk?'Minimum order shown for planning only. No size fits the cap.':result.issue||shown?.errors?.join(' ')||'Rounded down to the venue’s valid order increment.')+
+    (Number.isFinite(minimum)?' Minimum order risk at this stop: '+money(minimum)+'.':'')+
+    (warning&&!result.autoHyperliquid?' '+warning:'');
+}
+compareChoice.addEventListener('change',async()=>{
+  compareRequest?.abort();
+  compareSpec=undefined;
+  const next=DEFAULT_INSTRUMENTS.find(x=>x.id===compareChoice.value);
+  comparePending=!!next&&supportsContractLookup(next);
+  renderSize();
+  if(!comparePending)return;
+  const request=new AbortController();compareRequest=request;
+  try {
+    const spec=await fetchContractSpec(next,{signal:request.signal});
+    if(!request.signal.aborted)compareSpec={...next,...spec};
+  } catch {} finally {
+    if(!request.signal.aborted){comparePending=false;renderSize();}
+  }
+});
+$('flowCompareUsePrices').addEventListener('click',()=>{
+  $('flowCompareEntry').value=$('rrEntry').value;
+  $('flowCompareStop').value=$('rrStop').value;
+  renderSize();
+});
 
 function renderSize() {
   const fields = {type:$('flowType').value,equity:read('flowEquity'),room:read('flowRoom'),percent:read('flowPct'),
-    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),leverage:read('flowLeverage'),buyingPower:read('flowCash')};
+    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),leverage:read('flowLeverage'),freeMargin:read('flowFreeMargin'),checkQty:read('flowCheckQty'),buyingPower:read('flowCash')};
   const levels = {entry:read('rrEntry'),stop:read('rrStop'),target:read('rrTarget'),direction:$('rrSide').value};
-  const instrument = currentInstrument();
-  const report = planSize(fields,levels,instrument,{slippageTicks:read('flowSlip'),spreadTicks:read('flowSpread'),feePerUnit:read('flowFee')});
-  const result = pending ? undefined : report.result;
+  const picked = currentInstrument();
+  const report = planSize(fields,levels,picked,{slippageTicks:read('flowSlip'),spreadTicks:read('flowSpread'),feePerUnit:read('flowFee')});
+  const instrument=report.sizingInstrument??picked;
+  const result = pending ? undefined : (report.preview??report.result);
   const badge=$('flowTicketStatus');
   const blocked=report.state==='blocked'||report.state==='instrument'||report.state==='stop';
+  const missingSpec=report.state==='spec';
+  const showVestOption=fields.type==='perp' && instrument?.reference==='BTC'
+    && ['perp-custom','custom'].includes(instrument.platform);
+  $('flowUseVestBTC').hidden=!showVestOption;
+  paint('flowSpecHelp',isHyperliquidBTC(picked)
+    ? 'BTC contract rules are automatic: 0.00001 BTC increments and $10 minimum order value. No manual specs needed.'
+    : showVestOption
+    ? 'Trading on Vest? Pick Vest BTC-PERP. For another venue, select that venue’s exact contract.'
+    : 'Choose the exact contract shown at your venue. Changing it keeps your trade prices; check that they match the new market.');
   const sized=Number.isFinite(result?.quantity);
   badge.dataset.state=report.state??'inputs';
-  badge.textContent=pending?'Checking specs':report.state==='stop'?'Fix stop':sized?'Size estimated':blocked?'No trade':'Needs inputs';
+  badge.textContent=pending?'Checking specs':missingSpec?'Needs contract specs':report.overRisk?'Over-risked':report.marginShort?'Margin shortfall':report.qtyOver?'Above size limit':report.state==='stop'?'Fix stop':report.preview?'Planned size':sized?'Size estimated':blocked?'No trade':'Needs inputs';
   $('flowLeverageField').hidden=fields.type!=='perp';
+  $('flowFreeMarginField').hidden=fields.type!=='perp';
   $('flowCashField').hidden=fields.type!=='personal';
   $('flowStyleHelp').textContent={
     prop:'Uses your selected contract or lot increment and the loss and quantity limits you enter. Add any firm-specific daily or position cap.',
@@ -34,22 +142,41 @@ function renderSize() {
     personal:'Sizes shares, lots or units from the chosen instrument. For shares and spot, buying power also caps the size.',
   }[fields.type]??'';
   $('flowRiskOut').textContent=money(report.cap);
-  $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity) : report.state==='stop'?'Fix stop':blocked?'No trade':'Awaiting inputs';
+  $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity)+(report.preview?.kind==='minimum'?' (venue minimum)':'') : report.state==='stop'?'Fix stop':missingSpec?'Needs contract specs':blocked?'No trade':'Awaiting inputs';
   $('flowLossOut').textContent=money(result?.risk);
   $('flowRewardOut').textContent=sized&&Number.isFinite(report.reward)?money(report.reward):sized?'Enter valid target':'—';
   $('flowFixStop').hidden=report.state!=='stop';
-  $('flowSizeStatus').textContent=report.issue || (pending ? 'Refreshing contract specifications…' :
-    result?.errors?.join(' ') || 'Planning estimate. Check your account and contract rules before trading.');
-  if (Number.isFinite(result?.minimumUnitRisk)) $('flowSizeStatus').textContent += ' Minimum order risk at this stop: '+money(result.minimumUnitRisk)+'.';
-  const warning=result?.warnings?.find(message=>/specification NOT verified/.test(message));
-  if (warning && !result?.errors?.length) $('flowSizeStatus').textContent += ' '+warning;
+  $('flowSizeStatus').textContent=pending?'Refreshing contract specifications…':
+    report.checkIssue || (report.overRisk?'Over-risked by '+money(result.risk-report.cap)+'. Size shown for planning only; it does not fit your risk cap.':
+    report.qtyOver?'This size exceeds the account’s quantity limit. Planning only.':
+    report.marginShort?'This size does not fit the available margin you entered. Planning only.':
+    report.issue || result?.errors?.join(' ') || 'Planning estimate. Check your account and contract rules before trading.');
+  if (sized && report.qtyOver && (report.overRisk||report.marginShort)) $('flowSizeStatus').textContent += ' Also exceeds the account quantity limit.';
+  if (sized && result.roundTripCosts===0) $('flowSizeStatus').textContent+=' No execution costs included.';
+  const minimum=report.result?.orderMath?.minimumRisk??result?.minimumUnitRisk;
+  compoundSnapshot = Number.isFinite(report.result?.quantity)&&!pending ? positionCompoundAccount({
+    createdAt:Date.now(),equity:fields.equity,room:fields.room,risk:report.cap,goal:fields.goal,minimum
+  }) : null;
+  $('flowSendCompound').disabled=!compoundSnapshot;
+  if (!pending && !sized && Number.isFinite(minimum)) $('flowSizeStatus').textContent += ' Minimum order risk at this stop: '+money(minimum)+'.';
+  const warning=report.result?.warnings?.find(message=>/specification NOT verified/.test(message)) || (report.preview&&!instrument?.verified?'Venue specification is not verified. Check the order increment and point value.':'');
+  if (!report.autoHyperliquid && warning && !result?.errors?.length) $('flowSizeStatus').textContent += ' '+warning;
   $('flowExecution').hidden=!sized;
-  $('flowContract').textContent=sized ? (report.side==='short'?'Short ':'Long ')+instrument.symbol+' · minimum '+fmt(Number(instrument.minQuantity),12)+' · increment '+fmt(Number(instrument.quantityStep),12)+' '+instrument.unit : '';
+  $('flowContract').textContent=sized ? (report.side==='short'?'Short ':'Long ')+instrument.symbol+(report.autoHyperliquid?' · Hyperliquid · $10 minimum order value':' · minimum '+fmt(Number(instrument.minQuantity),12))+' · increment '+fmt(Number(instrument.quantityStep),12)+' '+instrument.unit : '';
   $('flowAppliedStop').textContent=sized ? 'Modeled stop: '+fmt(result.stop,10)+' · risk per '+quantityUnit(instrument.unit,1)+': '+money(result.perUnitLoss) : '';
   $('flowExposure').textContent=sized&&Number.isFinite(result.notionalUSD)?'Position value: '+money(result.notionalUSD)+
     (Number.isFinite(report.margin)?' · estimated initial margin: '+money(report.margin):fields.type==='perp'?' · enter leverage to estimate initial margin':''):'';
-  $('flowPostStop').textContent=sized?'Drawdown room after this modeled loss: '+money(result.reservePostStop)+'.':'';
+  const remaining=sized&&report.preview ? fields.room-result.risk : result?.reservePostStop;
+  $('flowPostStop').textContent=sized?'Drawdown room after this modeled loss: '+money(remaining)+'.':'';
+  const valuePerPoint=sized?Number(instrument.pointValueQuote)*Number(instrument.quoteToUSD)*result.quantity:NaN;
+  $('flowNativeRate').textContent=Number.isFinite(valuePerPoint)?'At this size, a 1-point price move changes modeled P&L by $'+fmt(valuePerPoint,12)+' before costs.':'';
+  $('flowMarginStatus').textContent=sized&&fields.type==='perp'
+    ? report.marginShort?'Margin shortfall: '+money(report.margin-report.freeMargin)+' (available '+money(report.freeMargin)+').'
+      : Number.isFinite(report.margin)&&Number.isFinite(report.freeMargin)?'Available margin entered: '+money(report.freeMargin)+'. Venue may require more for fees or open positions.'
+      : 'Margin not checked. Add leverage and available margin to compare, or leave blank for sizing only.'
+    : '';
   $('flowTargetNote').textContent=sized&&report.targetIssue ? report.targetIssue+' Size still uses your entry and stop.' : '';
+  renderComparison(fields,(instrument?.symbol?instrument.symbol+' · ':'')+$('flowSizeOut').textContent);
   $('flowGoalStatus').textContent=Number.isFinite(report.goal) ? 'Account profit goal: '+money(report.goal)+'. This does not increase the trade risk cap.' : '';
 }
 
@@ -59,46 +186,71 @@ function planDetails(reset = false) {
   if(reset) play.replaceChildren(new Option(definition?'Choose a play':'Choose a session first',''),...plays.map((p,i)=>new Option(p.name,String(i))));
   const p=play.value===''?null:plays[Number(play.value)];
   $('flowPlayHint').textContent=p ? p.watchFor+' Invalidation: '+p.invalidatedBy : '';
-  if(!definition){$('flowSessionHint').textContent='Pick a window to see its time, watchlist and plays.';return;}
-  const schedule=getSchedule(new Date(),{kind:definition.kind});
-  const instance=[...schedule.active,...schedule.upcoming,...schedule.next].find(x=>x.id===definition.id);
+  if(!definition){paint('flowSessionHint',manualSession?'Pick a planning window.':'No active planning window selected. You can still choose one to prepare.');return;}
+  const schedule=definition.continuous?null:getSchedule(new Date(),{id:definition.id});
+  const instance=schedule?.active[0]??schedule?.next[0];
   const timing=definition.continuous?'Continuous reference window.':instance
-    ? formatET.format(instance.start)+' to '+formatET.format(instance.end)+'.' : 'See the session clock for the next date.';
+    ? localSessionTime(instance.start,clockReading?.timeZone??deviceTimeZone())+' to '+localSessionTime(instance.end,clockReading?.timeZone??deviceTimeZone())+'.' : 'See the session clock for the next date.';
   const assets=(definition.assets??[]).map(x=>x.symbol).filter(Boolean).join(', ');
-  $('flowSessionHint').textContent=timing+(assets?' Watchlist: '+assets+'.':'');
+  paint('flowSessionHint',timing+(assets?' Watchlist: '+assets+'.':''));
 }
 
 function readSheets() {
   try{choices=sheetChoices(JSON.parse(localStorage.getItem('chicken-man-compound-sheets-v2')));}catch{choices=[];}
   const previous=sheet.value;
-  sheet.replaceChildren(new Option('Choose a saved sheet',''),...choices.map((row,i)=>new Option(row.label,String(i))));
+  sheet.replaceChildren(new Option('Choose a saved sheet',''),...choices.map(row=>new Option(row.label,row.key)));
   if([...sheet.options].some(option=>option.value===previous))sheet.value=previous;
   $('flowUseSheet').disabled=sheet.value==='';
   $('flowSheetNotice').textContent=choices.length ? 'Uses a single account’s modeled risk and saved drawdown. Verify that the figures are current.' : 'No usable individual sheet saved in this browser. Create one in Compound Sheets, or enter your numbers above.';
 }
 session.append(...sessions.map(x=>new Option(x.name,x.id)));
-session.addEventListener('change',()=>planDetails(true));
+session.addEventListener('change',()=>{manualSession=!!session.value;updateSessionClock(true);planDetails(true);});
+$('flowResumeAuto').addEventListener('click',()=>{manualSession=false;updateSessionClock(true);});
+setInterval(updateSessionClock,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSessionClock(true);});
+window.addEventListener('focus',()=>updateSessionClock(true));
 play.addEventListener('change',()=>planDetails());
-window.addEventListener('riskdesk:instrument-changed',event=>{({instrument,pending}=event.detail);renderSize();});
-$('universal-size').addEventListener('input',renderSize);
-$('rrForm').addEventListener('input',renderSize);
-$('rrClear').addEventListener('click',()=>queueMicrotask(renderSize));
+let lastInstrumentOptions;
+window.addEventListener('riskdesk:instrument-changed',event=>{
+  const previous=instrument?.id;
+  ({instrument,pending}=event.detail);
+  if (previous && instrument?.id!==previous) {
+    for (const id of venueFields) $(id).value='';
+    storeDraft();
+    $('flowInstrumentNotice').textContent='Instrument changed. Trade prices kept; check them against the new market. Previous size, margin and cost inputs were cleared.';
+  }
+  const options=instrumentChoice.innerHTML;
+  if (options!==lastInstrumentOptions) {
+    sizeInstrument.replaceChildren(...[...instrumentChoice.children].map(option=>option.cloneNode(true)));
+    lastInstrumentOptions=options;
+  }
+  sizeInstrument.value=instrumentChoice.value;
+  updateSessionClock();
+  renderSize();
+});
+$('universal-size').addEventListener('input',()=>{storeDraft();renderSize();});
+$('rrForm').addEventListener('input',()=>{storeDraft();renderSize();});
+$('rrClear').addEventListener('click',()=>queueMicrotask(()=>{storeDraft();renderSize();}));
 $('flowFixStop').addEventListener('click',()=>{ $('risk-reward').open=true; $('rrStop').focus({preventScroll:true}); });
 $('flowUseLevels').addEventListener('click',()=>{$('flowType').focus();$('universal-size').scrollIntoView({block:'start'});});
 sheet.addEventListener('change',()=>{$('flowUseSheet').disabled=sheet.value==='';});
 $('flowUseSheet').addEventListener('click',()=>{
-  const choice=sheet.value===''?null:choices[Number(sheet.value)];
+  const choice=choices.find(row=>row.key===sheet.value);
   if(!choice)return;
   $('flowEquity').value=choice.equity;
   $('flowRoom').value=choice.room;
   $('flowDollars').value=choice.dollars;
   // A previously entered percentage remains a stricter limit, not an implicit override.
   $('flowGoal').value=choice.goal??'';
+  storeDraft();
   $('flowSheetNotice').textContent='Loaded '+choice.label+'. Check the account type and any tighter daily or position limits.';
   renderSize();
 });
 const openLegacy=()=>{if(location.hash==='#quick-size')$('desk-settings').open=true;};
 window.addEventListener('hashchange',openLegacy);
-window.addEventListener('pageshow',readSheets);
-openLegacy();planDetails(true);readSheets();renderSize();
+window.addEventListener('pageshow',()=>{readSheets();renderSize();});
+window.addEventListener('storage',event=>{if(event.key==='chicken-man-compound-sheets-v2'||event.key===null) readSheets();});
+document.addEventListener('riskdesk:demo-reset',()=>{try{sessionStorage.removeItem(draftKey);}catch{}});
+restoreDraft();
+openLegacy();planDetails(true);updateSessionClock(true);readSheets();renderSize();
 window.dispatchEvent(new Event('riskdesk:request-instrument'));

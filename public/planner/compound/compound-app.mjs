@@ -1,7 +1,7 @@
 import { compoundHorizonDays, modelCompoundOdds, profitNeeded } from '../../compound-odds.mjs';
 import { batchFamily, indexCompoundBatches } from '../../compound-batches.mjs';
 import { writeZoneHandoff } from '../../compound-zone.mjs';
-import { compoundPresets, computeSheet } from '../../compound-sheet.mjs';
+import { compoundPresets, computeSheet, positionCompoundKey, positionCompoundAccount } from '../../compound-sheet.mjs';
 import { projectCompound } from '../../compound.mjs';
 import { readCompoundProfiles } from '../../compound-accounts.mjs';
 
@@ -394,9 +394,11 @@ function showPicker() {
 function saveLibrary() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(library));
-    field('sheetStatus').textContent = 'Saved in this browser, not across devices.';
+    field('sheetStatus').textContent = 'Saved in this browser. Cross-device updates require Account & Sync.';
+    return true;
   } catch {
     field('sheetStatus').textContent = 'Could not save in this browser. Keep this page open to retain changes.';
+    return false;
   }
 }
 
@@ -695,4 +697,22 @@ field('oddsForm').addEventListener('submit', event=>{
     ])));
   field('oddsResults').replaceChildren(methodology,limits,extra);
 });
+if (new URLSearchParams(location.search).get('from')==='position') {
+  let data;
+  try {
+    data=positionCompoundAccount(JSON.parse(sessionStorage.getItem(positionCompoundKey)));
+    sessionStorage.removeItem(positionCompoundKey);
+  } catch {}
+  const age=data?Date.now()-data.createdAt:Infinity;
+  if (age>=0&&age<600000) {
+    const newSheet={id:crypto.randomUUID(),name:'Position ticket plan',values:{compoundMode:'individual',sheetLosses:defaults.sheetLosses,sheetKeep:defaults.sheetKeep},
+      accounts:[{name:'Position ticket',basis:'dollars',equity:String(data.equity),
+        room:String(data.room),risk:String(data.risk),target:data.goal===null?'':String(data.goal),
+        minimum:data.minimum===null?'':String(data.minimum)}]};
+    library.sheets.push(newSheet);library.active=newSheet.id;
+    const saved=saveLibrary();
+    field('positionImportNotice').textContent=(saved?'New sheet created':'New sheet prepared, but this browser could not save it')+' from your position ticket. Existing sheets were not changed. Your risk cap is the starting input; the loss-streak rule may lower it. Add or confirm your profit goal and projection assumptions.';
+  } else field('positionImportNotice').textContent='No current position ticket was found in this tab. You can still enter your plan manually.';
+  history.replaceState(null,'',location.pathname+location.hash);
+}
 loadSheet();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compoundPresets, computeSheet } from '../public/compound-sheet.mjs';
+import { compoundPresets, computeSheet, positionCompoundAccount } from '../public/compound-sheet.mjs';
 
 const example = { equity: 500, room: 10, goal: 100, basis: 'equity', amount: 2, losses: 5, keep: 50 };
 
@@ -54,4 +54,12 @@ test('nine named presets use drawdown and the loss streak, not equity or the pro
   assert.equal(scenario(presets[4], 1000, 2000).risk, 100);
   assert.ok(scenario(compoundPresets(7)[4], 1000, 1500, 7).afterStreak >= 500);
   assert.deepEqual(compoundPresets(4), []);
+});
+
+test('position to compound strips private or unrelated fields and cannot import excess risk', () => {
+ const data={equity:500,room:20,risk:5,goal:60,createdAt:1,minimum:0.35,entry:40000};
+ assert.deepEqual(positionCompoundAccount(data),{equity:500,room:20,risk:5,goal:60,minimum:0.35,createdAt:1});
+ assert.equal(positionCompoundAccount({...data,risk:21}),null);
+ assert.equal(positionCompoundAccount({...data,room:501}),null);
+ assert.equal(positionCompoundAccount({...data,goal:undefined}).goal,null);
 });

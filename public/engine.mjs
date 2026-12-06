@@ -226,10 +226,25 @@ export const DEFAULT_INSTRUMENTS = [
   },
   ...PERPETUAL_VENUES.flatMap(linearPerpetuals),
   ...linearPerpetuals(customPerpetual),
+  { id:'vest-btc', platform:'vest', symbol:'BTC-PERP', name:'Bitcoin perpetual · Vest (USDC)', asset:'Crypto linear perpetual', tickSize:0.1, pointValueQuote:1, quoteToUSD:1, quantityStep:0.0001, minQuantity:0.0001, unit:'BTC', pipSize:null, verified:false, source:'Vest Exchange Info; confirm current specs and USDC conversion', reference:'BTC' },
 ];
 
 const finitePositive = v => Number.isFinite(v) && v > 0;
 const finiteNonnegative = v => Number.isFinite(v) && v >= 0;
+export const isHyperliquidBTC = instrument => instrument?.id==='hyperliquid-btc'
+  && instrument.platform==='hyperliquid' && instrument.symbol==='BTC' && instrument.unit==='BTC';
+
+// Hyperliquid BTC metadata checked 2026-12-06: 5 quantity decimals,
+// 1 allowed price decimal and up to 5 significant figures (integer exception).
+// https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size
+export const hyperliquidBTCTick = price => price>=10000 ? 1 : 0.1;
+export function resolveSizingSpec(instrument, referencePrice) {
+  if (!isHyperliquidBTC(instrument)) return instrument;
+  const fx=Number(instrument.quoteToUSD);
+  return {...instrument,tickSize:hyperliquidBTCTick(referencePrice),pointValueQuote:1,
+    quoteToUSD:Number.isFinite(fx)&&fx>0?fx:1,
+    quantityStep:0.00001,minQuantity:0.00001,minNotionalQuote:10};
+}
 const numeric = v => typeof v === 'number' ? v : Number(v);
 const nearly = 1e-10;
 function tickRound(v, tick, direction) {
@@ -291,7 +306,11 @@ export function resolveExitInputs({useStop,useTarget,stopMode,stopInput,plannedQ
  */
 export function sizePosition(p) {
   const warnings=[], errors=[];
-  const a=p.account||{}, s=p.instrument||{};
+  const rawSpec=p.instrument||{};
+  const autoBTC=isHyperliquidBTC(rawSpec);
+  const priceReference=p.stopMode==='price'?numeric(p.stopInput):numeric(p.entry);
+  const a=p.account||{}, s=resolveSizingSpec(rawSpec,priceReference);
+  const atPrice=(price,fallback)=>autoBTC?hyperliquidBTCTick(price):fallback;
   const now=p.now===undefined?Date.now():new Date(p.now).getTime();
   const contest=isAdventContest(a);
   const contestId=PHIDIAS_ADVENT_2026.id;
@@ -382,7 +401,7 @@ export function sizePosition(p) {
     const distance=(budget/plannedQuantity-costsPerUnit)/pointUSD;
     if (!finitePositive(distance)) return blocked('Estimated costs exhaust the risk budget at this quantity.');
     stopRaw=entry+direction*distance;
-    stop=tickRound(stopRaw,tick,p.side==='long'?'up':'down');
+    stop=tickRound(stopRaw,atPrice(stopRaw,tick),p.side==='long'?'up':'down');
     if (p.side==='long') stop=Math.max(tick,stop);
     if (!(direction*(stop-entry)>0) || !finitePositive(stop)) {
       return blocked('The risk budget cannot fit an adverse price tick at this quantity.');
@@ -396,7 +415,7 @@ export function sizePosition(p) {
   } else if (p.stopMode==='price') stopRaw=requested;
   else stopRaw = entry + direction * requestedWidth;
   if (!distanceOnly) {
-    if (!budgetStop) stop=tickRound(stopRaw,tick,p.side==='long'?'down':'up');
+    if (!budgetStop) stop=tickRound(stopRaw,atPrice(stopRaw,tick),p.side==='long'?'down':'up');
     distance=Math.abs(entry-stop);
     if (p.stopMode==='price' && !(direction*(stopRaw-entry)>0)) errors.push('Entered stop must be beyond entry in the loss direction.');
     if (stop <= 0) errors.push('Stop price must remain positive.');
@@ -405,7 +424,7 @@ export function sizePosition(p) {
   if (!finitePositive(distance)) errors.push('Stop distance is zero.');
   if (errors.length) return {status:'BLOCKED',warnings,errors,...resultContext};
   const targetDirection=budgetTarget?-direction:direction;
-  const targetAt=distance=>tickRound(entry-direction*distance,tick,targetDirection>0?'up':'down');
+  const targetAt=distance=>{const price=entry-direction*distance;return tickRound(price,atPrice(price,tick),targetDirection>0?'up':'down');};
   const validTarget=price=>finitePositive(price) && direction*(entry-price)>0;
   const priceTarget=noTarget || budgetTarget?undefined:targetAt(distance*rr);
   const suggestedLevels=autoStop || autoTarget
@@ -413,6 +432,13 @@ export function sizePosition(p) {
     : {};
   if (!finiteNonnegative(minNotional)) return blocked('Minimum order value must be nonnegative.');
   const lossPerUnit=distance*pointUSD+costsPerUnit;
+  // Expose calculation inputs for a labeled preview without marking an over-limit order valid.
+  const entryNotionalQuote=finitePositive(entry)?entry*pointQuote:undefined;
+  const minimumQuantity=finitePositive(minNotional)&&finitePositive(entryNotionalQuote)
+    ? Math.max(minQ,roundQuantityDown(Math.ceil(minNotional/entryNotionalQuote/step-nearly)*step,step))
+    : minQ;
+  const orderMath={minimumQuantity,minimumRisk:minimumQuantity*lossPerUnit,lossPerUnit,costsPerUnit,stop,step};
+  Object.assign(resultContext,{orderMath});
   const qtyRisk=budgetStop?plannedQuantity:roundQuantityDown(budget/lossPerUnit,step);
   let qty=budgetStop || maxQ===null?qtyRisk:Math.min(qtyRisk,roundQuantityDown(maxQ,step));
   const reachesFloor=(contest || distanceOnly) && qty*lossPerUnit>=h.raw;
@@ -445,7 +471,7 @@ export function sizePosition(p) {
   const stressRisk=risk+qty*stressExtra*tick*pointUSD;
   if (!a.verified) warnings.push('Account floor and drawdown rules are not confirmed. Enter the live broker floor before trading.');
   const specCurrent=s.verified && (!s.lookupAt || now-s.lookupAt<86400000) && s.platform!=='hyperliquid';
-  if (s.platform==='hyperliquid') warnings.push('Hyperliquid price precision changes with price and asset. The entered fixed tick is an estimate.');
+  if (s.platform==='hyperliquid'&&!autoBTC) warnings.push('Hyperliquid price precision changes with price and asset. The entered fixed tick is an estimate.');
   if (differentPlatform) warnings.push('Check that your account offers this instrument and uses the displayed contract units and position limits.');
   if (!specCurrent) warnings.push('Instrument unit/lot/contract specification NOT verified. Confirm the platform specification.');
   if (fees===0) warnings.push('Modeled commission is $0. Estimated costs can differ from actual execution.');

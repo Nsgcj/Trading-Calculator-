@@ -14,7 +14,7 @@ test('same-origin proxy and Worker round trip checks Identity and preserves revi
   const identity = async (url, options) => {
     assert.equal(url, origin + '/.netlify/identity/user');
     assert.equal(options.headers.Authorization, 'Bearer ' + jwt);
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     return Response.json({ id: 'owner-1', confirmed_at: '2026-12-03' });
   };
   const service = createWorker({ fetchIdentity: identity, openDatabase: () => ({
@@ -51,6 +51,7 @@ test('preview, cross-site, forged identity, unconfirmed and non-owner sessions c
   assert.equal((await proxyRiskDeskSync(new Request(endpoint, { method: 'PUT', headers: { origin: 'https://other.test' } }), worker, origin, never)).status, 403);
   assert.equal((await proxyRiskDeskSync(new Request(endpoint), worker, origin, never)).status, 401);
   for (const identityResponse of [
+    new Response(null, { status: 302, headers: { Location: 'https://must-not-contact.invalid/' } }),
     new Response(null, { status: 401 }), Response.json({ id: 'other-user', confirmed_at: '2026-12-03' }),
     Response.json({ id: 'owner-1' })
   ]) {

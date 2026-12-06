@@ -126,6 +126,14 @@ export const SESSION_DEFINITIONS = [
   },
 ];
 
+// Single-product reference for auto mode; keep the existing Planner calendar groups stable.
+const cmeFxReference = {
+    id: 'cme-fx', name: 'CME FX futures', kind: 'futures', timeZone: CHICAGO,
+    days: [0, 1, 2, 3, 4], open: '17:00', close: '16:00', overnight: true,
+    assets: assets('f-6e', 'f-m6e'),
+    description: 'Regular Globex FX futures hours; check the product-specific holiday schedule.',
+  };
+
 const equityHolidays = new Set([
   '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
   '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
@@ -271,7 +279,8 @@ function occurrence(definition, day) {
   }
   if (definition.kind === 'futures') {
     if (cmeClosed.has(settlementDate)) return null;
-    const adjustedClose = cmeHolidayClose[settlementDate]?.[definition.id === 'cme-equity' ? 'equity' : 'commodities'];
+    const hours=definition.id==='cme-equity'?'equity':['cme-metals','cme-energy'].includes(definition.id)?'commodities':null;
+    const adjustedClose = hours ? cmeHolidayClose[settlementDate]?.[hours] : null;
     if (adjustedClose) {
       close = adjustedClose;
       earlyClose = true;
@@ -291,11 +300,17 @@ function occurrence(definition, day) {
   return { id, name, kind, start, end, assets, description, timeZone, earlyClose, regularOnly };
 }
 
-export function getSchedule(now = new Date(), { kind } = {}) {
+export function getFxMarketTimes(now = new Date()) {
+  const [opens, closes] = fxWeek(now);
+  return { open: now >= opens && now < closes, next: now < opens ? opens : now >= closes ? fxWeek(new Date(now.getTime() + 7 * DAY))[0] : null };
+}
+
+export function getSchedule(now = new Date(), { kind, id } = {}) {
   const active = [];
   const later = [];
   const completed = [];
-  for (const definition of SESSION_DEFINITIONS) {
+  for (const definition of id==='cme-fx'?[cmeFxReference]:SESSION_DEFINITIONS) {
+    if (id && definition.id !== id) continue;
     if (kind && kind !== 'all' && definition.kind !== kind) continue;
     const today = localDay(now, definition.timeZone);
     if (definition.continuous) {

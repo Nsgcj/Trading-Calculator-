@@ -144,3 +144,12 @@ test('direct dollar sizing retains native lots, venue minimum value and illustra
   assert.equal(sizeQuickDollars({ ...dollarsInput, instrument: spec }).status, 'BLOCKED');
   assert.equal(sizeQuickDollars({ ...dollarsInput, instrument: spec, entry: 7401 }).status, 'VERIFY');
 });
+
+test('original Quick Size shares Hyperliquid BTC rules and requires an order reference price', () => {
+ const instrument=DEFAULT_INSTRUMENTS.find(item=>item.id==='hyperliquid-btc');
+ const input={account:{equity:500,floor:480,reserve:0,verified:true},instrument,
+   riskFraction:1,dollars:5,stopUnit:'points',stopDistance:1500};
+ assert.match(sizeQuickDollars(input).errors.join(' '),/reference price/);
+ assert.equal(sizeQuickDollars({...input,entry:44000}).quantity,0.00333);
+ assert.equal(buildQuickSizeGrid({...input,stopDistances:[1500]}).requiresEntry,true);
+});
