@@ -56,3 +56,7 @@ test('unknown venue hours are not guessed and local weekends differ from venue s
  assert.equal(different.localWeekend,true);
  assert.equal(different.status,'After-hours');
 });
+
+test('an early cash close does not suggest extended trading late in the evening',()=>{
+ assert.equal(read('c-spy','2026-11-28T03:00:00Z').status,'Core session closed');
+});

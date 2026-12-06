@@ -58,7 +58,7 @@ function cashMarket(now,et) {
  const {open,previous,next}=exactSession(now,'us-equities');
  if(open)return {status:'Core session open',stage:openRotationStage(now,genericStage(now,open)),sessionId:'us-equities',transition:open.end,transitionLabel:open.earlyClose?'Early close':'Core close'};
  if(isWeekend(et.day))return {status:'Weekend closed',stage:'No U.S. cash session',transition:next?.start,transitionLabel:'Next core open'};
- if(previous && wall(previous.end,ET).key===et.key && (et.minutes<1200 || previous.earlyClose))return {status:previous.earlyClose?'Core closed early':'After-hours',stage:'Extended trading depends on your broker',transition:next?.start,transitionLabel:'Next core open'};
+ if(previous && wall(previous.end,ET).key===et.key && et.minutes<1200)return {status:previous.earlyClose?'Core closed early':'After-hours',stage:'Extended trading depends on your broker',transition:next?.start,transitionLabel:'Next core open'};
  if(next && wall(next.start,ET).key===et.key && et.minutes>=240)return {status:'Pre-market',stage:'Extended trading depends on your broker',transition:next.start,transitionLabel:'Core opens'};
  return {status:'Core session closed',stage:'No active U.S. cash session',transition:next?.start,transitionLabel:'Next core open'};
 }
@@ -99,10 +99,10 @@ export function autoSession(instrument, now=new Date(), zone=deviceTimeZone()) {
      note:'Scheduled hours only. Check contract holidays and broker or funded-account cutoffs.'};
  } else if(type==='fx') {
    const fx=getFxMarketTimes(now);
-   const active=getSchedule(now,{kind:'fx'}).active.sort((a,b)=>b.start-a.start);
+   const active=(fx.open?getSchedule(now,{kind:'fx'}).active:[]).sort((a,b)=>b.start-a.start);
    const focus=active[0];
    reading={market:'Spot FX',status:fx.open?'Open by standard FX week':'Weekend closed',
-     stage:focus?(active.length>1?'Overlap: '+active.map(x=>x.name).join(' + '):genericStage(now,focus)):'No active focus window',
+     stage:!fx.open?'No active FX session':focus?(active.length>1?'Overlap: '+active.map(x=>x.name).join(' + '):genericStage(now,focus)):'No active focus window',
      sessionId:focus?.id,transition:focus?.end??fx.next,transitionLabel:focus?'Focus window ends':'Next reference open',
      note:'Your broker and holidays may change actual availability.'};
  } else reading={market:'Market hours unverified',status:'Check venue',stage:'No automatic session for this instrument',note:'You can choose a planning window manually.'};

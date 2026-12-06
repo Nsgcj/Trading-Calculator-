@@ -41,7 +41,7 @@ test('individual compound selections carry modeled risk, not the whole drawdown'
    {name:'Example',equity:'500',room:'10',target:'20',basis:'room',risk:'10'},
    {name:'Below minimum',equity:'500',room:'10',target:'20',basis:'room',risk:'10',minimum:'2'},
  ]}]});
- assert.deepEqual(choice,{label:'Normal 2 · Example',equity:500,room:10,goal:20,dollars:1});
+ assert.deepEqual(choice,{key:'[0,0]',label:'Normal 2 · Example',equity:500,room:10,goal:20,dollars:1});
  assert.equal(sheetChoices({sheets:[{values:{compoundMode:'vest'},accounts:[]}]}).length,0);
 });
 

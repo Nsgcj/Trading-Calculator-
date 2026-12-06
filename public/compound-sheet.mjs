@@ -55,3 +55,12 @@ export function compoundPresets(losses = 5) {
     riskPercent: Math.ceil(((100 - keep) / losses) * 1e8) / 1e8,
   })));
 }
+
+// Explicit same-tab handoff. No price levels or account identifiers are shared.
+export const positionCompoundKey='riskdesk-position-to-compound-v1';
+export function positionCompoundAccount(input) {
+  const {equity,room,risk,goal,minimum,createdAt}=input??{};
+  if (!positive(equity)||!positive(room)||room>equity||!positive(risk)||risk>room
+    || !Number.isFinite(createdAt) || createdAt<=0) return null;
+  return {createdAt,equity,room,risk,goal:positive(goal)?goal:null,minimum:positive(minimum)?minimum:null};
+}

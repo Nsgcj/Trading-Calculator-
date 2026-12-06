@@ -1,5 +1,5 @@
 import { PHIDIAS_ADVENT_2026 } from './contests.mjs';
-import { getHeadroom, sizePosition } from './engine.mjs';
+import { getHeadroom, sizePosition, resolveSizingSpec } from './engine.mjs';
 
 const drawdownPercents = [100, 75, 50, 25];
 const capitalPercents = [0.25, 0.5, 1, 2, 5];
@@ -23,7 +23,7 @@ export function buildQuickSizeGrid({
 } = {}) {
   const errors = [];
   const scenarioErrors = [];
-  const minimumOrder = Number(instrument.minNotionalQuote);
+  const minimumOrder = Number(resolveSizingSpec(instrument,entry).minNotionalQuote);
   const requiresEntry = Number.isFinite(minimumOrder) && minimumOrder > 0;
   const contestId = PHIDIAS_ADVENT_2026.id;
   const isContest = account.id === contestId || account.contestId === contestId;

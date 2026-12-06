@@ -5,7 +5,7 @@ import {readSetupJournal,writeSetupJournal} from './setup-journal.mjs';
 import {allocateConfluence,assessConfluence,lowerFrames,timeframes,timeframeRole} from './confluence.mjs';
 import { importedIdeaLimit, readZoneHandoff } from '../../compound-zone.mjs';
 import {savedProfiles,matchInstrument,planAccount} from './one-setup.mjs';
-import {getHeadroom,usd,fmt} from '../../engine.mjs';
+import {getHeadroom,usd,fmt,resolveSizingSpec} from '../../engine.mjs';
 import {supportsContractLookup,fetchContractSpec} from '../../contract-specs.mjs';
 const $=id=>document.getElementById(id);
 const value=id=>$(id).value;
@@ -252,7 +252,7 @@ function zoneIdea(z,i,{chart,side,mappedRange,inv,anchor,accounts}){
  if(!mappedRange)return '<p class="notes">Map the main BOS and invalidation to establish a direction first.</p>';
  const parent=contextForZone(z,side);
  if(parent.opposing)return '<p class="notes">'+esc(parent.note)+'</p>';
- const mainTick=chart?.tickSize;
+ const mainTick=resolveSizingSpec(chart,inv)?.tickSize;
  const mainFrame=timeframes.findIndex(([id])=>id===value('mainTimeframe'));
  const input={side,entry:num(z.entry),low:num(z.low),high:num(z.high),pattern:z.pattern,
   intradayLevel:parent.level,swingLevel:mainFrame>=0&&mainFrame<=4?inv:null,swingWick:num(value('wick')),intradayTicks:num(value('buffer'))};
@@ -263,8 +263,8 @@ function zoneIdea(z,i,{chart,side,mappedRange,inv,anchor,accounts}){
  const source=side==='short'?'far high':'far low';
  const localReady=idea.scalp.stop&&(side==='short'?idea.scalp.stop<inv:idea.scalp.stop>inv)&&
   (side==='short'?idea.scalp.edge>=anchor:idea.scalp.edge<=anchor);
- const prices=accounts.filter(row=>row.instrument&&row.instrument.symbol!==chart?.symbol).map(({a,instrument})=>{
-  const plan=suggestZoneStops({...input,tick:instrument.tickSize});
+ const prices=accounts.filter(row=>row.instrument&&row.instrument.id!==chart?.id).map(({a,instrument})=>{
+  const plan=suggestZoneStops({...input,tick:resolveSizingSpec(instrument,inv)?.tickSize});
   return '<small class="notes">'+esc(a.name+' '+instrument.symbol+' illustration only: '+[plan.scalp?.stop,plan.intraday?.stop,plan.swing?.stop].map(value=>value?fmt(value,12):'—').join(' / '))+'</small>';
  }).join('');
  return '<p class="notes">Chart-based stop ideas for review. Distances use the chart tick, not proof of a fill.</p>'+
@@ -455,7 +455,7 @@ function render(){
  $('accountSummary').textContent=acc.length?acc.length+' selected: '+acc.map(a=>a.name).join(', '):'Select saved accounts';
  const chart=profile.instruments.find(q=>q.id===value('chart'));
  const matches=acc.map(a=>({a,...(chart?matchInstrument(a,chart,profile.instruments,mapped[a.id]):{})}));
- const cross=matches.some(x=>x.instrument&&x.instrument.symbol!==chart?.symbol);
+ const cross=matches.some(x=>x.instrument&&x.instrument.id!==chart?.id);
  $('mixed').hidden=!cross;
  if(chart&&mappedRange)for(const x of matches)if(x.instrument)refreshSpec(x.instrument);
  const inline=zones.map(()=>[]);
@@ -470,7 +470,8 @@ function render(){
   const maxDraw=drawValues.length?Math.min(...drawValues):'';
   const fromSheet=rowPlan?importedIdeaLimit(rowPlan,remaining,maxDraw,num(value('tradeRisk'))):null;
   const badOverride=[num(value('drawdownLimit')),num(value('tradeRisk'))].some(v=>Number.isFinite(v)&&v<0);
-  const planInputs={account:a,instrument:available,anchor:value('anchor'),invalidation:value('invalidation'),zones,
+  const needsPriceCheck=i&&i.id!==chart?.id&&!$('samePrices').checked;
+  const planInputs={account:a,instrument:available,compatible:!needsPriceCheck,anchor:value('anchor'),invalidation:value('invalidation'),zones,
    drawdownLimit:badOverride?maxDraw:(fromSheet?.drawdown??maxDraw),
    tradeRisk:(!handoff&&!sheetToken)||badOverride?value('tradeRisk'):(fromSheet?.risk??0),buffer:value('buffer'),wick:value('wick')};
   // Read the existing cap without requesting full sizing, then apply the context cap once.
@@ -480,8 +481,7 @@ function render(){
   if(rowPlan)displayedCaps.set(a.id,q);
   if(allocated)allocationCards.push('<p><b>'+esc(a.name)+'</b> · '+direction+' main '+usd(allocated.main)
    +' · '+(direction==='LONG'?'SHORT':'LONG')+' alternative '+usd(allocated.alternative)+' (plan only) · held back '+usd(allocated.held)+'</p>');
-  const tentative=i&&i.symbol!==chart?.symbol&&!$('samePrices').checked;
-  const flag=tentative?' · illustrative chart prices':'';
+  const flag=needsPriceCheck?' · confirm matching prices':'';
   const options=choices?.length>1?'<div class="guide-field"><label for="match-'+esc(a.id)+'">Execution contract</label><select data-acc="'+esc(a.id)+'" id="match-'+esc(a.id)+'"><option value="">Choose contract</option>'+
    choices.map(s=>'<option value="'+esc(s.id)+'"'+(i?.id===s.id?' selected':'')+'>'+esc(s.symbol)+'</option>').join('')+'</select></div>':'';
   let next=hasContext&&allocated?.main===0&&base.cap>0?(context.status==='WAIT FOR SWEEP'?'WAIT: record the required liquidity sweep first.':'WAIT: confirm structure in the main direction before sizing.'):q.next;

@@ -1,4 +1,4 @@
-import {DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition} from '../../engine.mjs';
+import {DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
 import {mergeVestAccounts,readVestRoster} from '../../vest-accounts.mjs';
 import {getContestInstrumentLimit,PHIDIAS_ADVENT_2026} from '../../contests.mjs';
 
@@ -48,7 +48,9 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
  const extreme=num(wick);
  if(String(wick??'').trim()&&!pos(extreme))return {...base,next:'Enter a positive wick extreme, or clear it.'};
  if(pos(extreme)&&sign*(inv-extreme)<0)return {...base,next:'The wick extreme must be beyond main invalidation on the loss side.'};
- const tick=num(instrument.tickSize), stop=bufferedStop(side,pos(extreme)?extreme:inv,tick,t);
+ const edge=pos(extreme)?extreme:inv;
+ const atPrice=price=>num(resolveSizingSpec(instrument,price)?.tickSize);
+ const tick=atPrice(edge), stop=bufferedStop(side,edge,tick,t);
  if(stop===null)return {...base,next:'Check the instrument tick and stop buffer.'};
  const venueCap=account.contestId===PHIDIAS_ADVENT_2026.id||account.id===PHIDIAS_ADVENT_2026.id
   ?getContestInstrumentLimit(PHIDIAS_ADVENT_2026.id,instrument)?.maxQuantity:null;
@@ -66,7 +68,7 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
  const seen=new Set();
  const rows=(anchored?zones:[{...firstPullback,entry:e},...zones]).map((z,i)=>{
   const price=num(z.entry), local=num(z.local), tp=num(z.target);
-  const onGrid=x=>Math.abs(Math.round(x/tick)-x/tick)<1e-7;
+  const onGrid=x=>{const step=atPrice(x);return pos(step)&&Math.abs(Math.round(x/step)-x/step)<1e-7;};
   if(!pos(price))return {next:'Enter the price of zone '+(i+1)+'.'};
   if(seen.has(price))return {price,next:'Use a distinct entry price for this zone.'};
   seen.add(price);
@@ -78,7 +80,7 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
   if(pos(local)){
    if(sign*(price-local)<=0||sign*(local-inv)<=0)scalpNote='Pullback invalidation must be between this entry and main invalidation.';
    else{
-    scalpStop=bufferedStop(side,local,tick,1);
+    scalpStop=bufferedStop(side,local,atPrice(local),1);
     if(!scalpStop||sign*(scalpStop-inv)<=0){scalpStop=null;scalpNote='The buffered scalp stop would leave the main setup range.';}
     else scalp=size(price,scalpStop,true);
    }
