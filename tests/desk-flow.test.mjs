@@ -167,3 +167,20 @@ test('BTC sizing identifies an incomplete custom contract and sizes the Vest pre
  assert.equal(checked.overRisk,true);
  assert.equal(checked.marginShort,true);
 });
+
+test('Hyperliquid BTC uses venue rules in the position ticket without manual specs',()=>{
+ const btc=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='hyperliquid-btc');
+ const fields={type:'perp',equity:500,room:20,dollars:5};
+ const prices={entry:44000,stop:42459,target:84849};
+ const report=planSize(fields,prices,btc);
+ assert.equal(report.state,'sized');
+ assert.equal(report.result.quantity,0.00324);
+ assert.ok(Math.abs(report.result.risk-4.99284)<1e-8);
+ assert.equal(report.sizingInstrument.tickSize,1);
+ assert.equal(report.result.orderMath.minimumQuantity,0.00023);
+ assert.equal(report.sizingInstrument.minNotionalQuote,10);
+ assert.equal(planSize(fields,{entry:9900,stop:9800.13},btc).sizingInstrument.tickSize,0.1);
+ assert.match(planSize(fields,{...prices,target:84849.9},btc).targetIssue,/84,849/);
+ assert.equal(planSize({...fields,checkQty:0.00325},prices,btc).overRisk,true);
+ assert.equal(planSize(fields,prices,DEFAULT_INSTRUMENTS.find(spec=>spec.id==='hyperliquid-eth')).state,'spec');
+});
