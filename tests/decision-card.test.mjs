@@ -27,3 +27,13 @@ test('a complete plan does not turn into live authorization',()=>{
  assert.equal(card.status,'PLAN COMPLETE');
  assert.match(card.next,/independently/);
 });
+
+test('card surfaces only recorded location, proof, stop and target and the assessed cap',()=>{
+ const shown=decisionCard({zone:'poc',map:'prior session 100–105',trigger:'30m closed above 104',stop:'100',target:'110',ideaCap:'99'},
+  {status:'WAIT',issues:[],allowed:12},'fundamental');
+ assert.equal(shown.location,'POC zone · prior session 100–105');
+ assert.equal(shown.trigger,'30m closed above 104');
+ assert.deepEqual([shown.stop,shown.target,shown.cap],['100','110',12]);
+ const partial=decisionCard({ideaCap:'99'},{status:'WAIT',issues:[]},'fundamental');
+ assert.deepEqual([partial.location,partial.trigger,partial.stop,partial.target,partial.cap],['Not recorded','Not recorded','Not recorded','Not recorded',null]);
+});
