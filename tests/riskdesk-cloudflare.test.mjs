@@ -81,3 +81,21 @@ test('Netlify runtime session cookies preserve the owner-verification boundary',
   assert.deepEqual(await (await proxyRiskDeskSync(request, worker, origin, forward)).json(),{error:'session_required'});
   assert.equal(requests,2);
 });
+
+test('optional worker diagnostics log only the failing check and preserve rejection', async () => {
+  for (const [response, reason, status] of [
+    [new Response('sensitive body', {status: 403}), 'identity_http_error', 403],
+    [Response.json({id:'different', confirmed_at:'2026-12-03'}), 'owner_mismatch'],
+    [Response.json({id:'owner-1'}), 'confirmation_missing']
+  ]) {
+    const messages=[];
+    const workerRequest = new Request(worker, {headers:{Authorization:'Bearer '+jwt}});
+    const svc = createWorker({fetchIdentity:async () => response.clone(), openDatabase:() => assert.fail('must reject'), log:event=>messages.push(event)});
+    assert.equal((await svc.fetch(workerRequest,env)).status,401);
+    assert.deepEqual(messages,[]);
+    const result=await svc.fetch(workerRequest,{...env,RISKDESK_SYNC_DIAGNOSTICS:'true'});
+    assert.equal(result.status,401);
+    assert.deepEqual(await result.json(),{error:'authentication_required'});
+    assert.deepEqual(messages,[{event:'riskdesk_identity_rejected',reason,...(status ? {status}:{})}]);
+  }
+});
