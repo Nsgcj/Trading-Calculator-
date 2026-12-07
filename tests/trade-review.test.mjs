@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {appendReviewTemplate,entriesForSetup,matchingSetups,reviewEdits} from '../public/guide/review/model.mjs';
+import {appendReviewTemplate,entriesForSetup,groupReviewSetups,matchingSetups,reviewEdits} from '../public/guide/review/model.mjs';
 import {savedZoneId,updateZoneEntries,zoneEntryKey} from '../public/guide/zones/entry-log.mjs';
 
 const storage=()=>{
@@ -53,4 +53,23 @@ test('review prompt separates unfilled-entry expiry from post-fill review withou
  assert.match(text,/Unfilled entry expires at/);
  assert.match(text,/If filled, expected follow-through and review time \(not an exit order\)/);
  assert.equal(appendReviewTemplate('Old note\n\nPlan vs. actual\nMode: paper'),null);
+});
+
+test('synced watch ideas appear first among open setups, with finished setups grouped below',()=>{
+ const olderOpen={...old,id:'mes-open',outcome:'open',createdAt:'2026-12-03T15:00:00Z'};
+ const syncedWatch={...newer,id:'nq-watch',outcome:'open',createdAt:'2026-12-07T14:13:00Z'};
+ const archived={...old,id:'archived',createdAt:'2026-12-08T14:13:00Z'};
+ const records=[olderOpen,archived,syncedWatch];
+ assert.deepEqual(groupReviewSetups(records),{open:[syncedWatch,olderOpen],history:[archived]});
+ assert.deepEqual(records,[olderOpen,archived,syncedWatch]);
+ const filtered=matchingSetups(records,'','invalidated',chart=>chart);
+ assert.deepEqual(groupReviewSetups(filtered),{open:[],history:[archived]});
+});
+
+test('each section sorts dates newest first and breaks timestamp ties by ID',()=>{
+ const tiedDate='2026-12-07T14:13:00Z';
+ const a={...old,id:'a',createdAt:tiedDate};
+ const b={...newer,id:'b',createdAt:Date.parse(tiedDate)};
+ const first={...newer,id:'first',createdAt:'2026-12-08T14:13:00Z'};
+ assert.deepEqual(groupReviewSetups([b,a,first]),{open:[],history:[first,a,b]});
 });

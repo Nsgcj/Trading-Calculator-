@@ -23,6 +23,15 @@ export function matchingSetups(records,query,outcome,chartLabel){
  });
 }
 
+export function groupReviewSetups(records){
+ const newestFirst=(a,b)=>new Date(b.createdAt)-new Date(a.createdAt) ||
+  (a.id<b.id?-1:a.id>b.id?1:0);
+ return {
+  open:records.filter(record=>record.outcome==='open').sort(newestFirst),
+  history:records.filter(record=>record.outcome!=='open').sort(newestFirst),
+ };
+}
+
 export function reviewEdits(record,draft){
  const edited={};
  for(const field of ['outcome','notes']){

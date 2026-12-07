@@ -28,7 +28,16 @@
 <label class="guide-field">Outcome filter<select id="reviewFilter"><option value="">All outcomes</option><option value="open">Open</option><option value="played-out">Played out</option><option value="invalidated">Invalidated</option></select></label>
 </div>
 <p id="reviewEmpty" class="review-muted"></p>
-<ul id="reviewList" class="review-list"></ul>
+<div id="reviewList">
+<section id="reviewOpenGroup" aria-labelledby="reviewOpenHeading" hidden>
+<h3 id="reviewOpenHeading">Open setups</h3>
+<ul id="reviewOpenList" class="review-list"></ul>
+</section>
+<section id="reviewHistoryGroup" aria-labelledby="reviewHistoryHeading" hidden>
+<h3 id="reviewHistoryHeading">Setup history</h3>
+<ul id="reviewHistoryList" class="review-list"></ul>
+</section>
+</div>
 </section>
 <section id="reviewDetail" class="guide-panel" aria-labelledby="reviewTitle" hidden>
 <h2 id="reviewTitle" tabindex="-1"></h2>

@@ -1,7 +1,7 @@
 import {SETUP_JOURNAL_KEY,readSetupJournal,writeSetupJournal} from '../zones/setup-journal.mjs';
 import {ENTRY_LOG_PREFIX} from '../zones/entry-log.mjs';
 import {savedProfiles} from '../zones/one-setup.mjs';
-import {appendReviewTemplate,entriesForSetup,matchingSetups,outcomeLabels,reviewEdits} from './model.mjs';
+import {appendReviewTemplate,entriesForSetup,groupReviewSetups,matchingSetups,outcomeLabels,reviewEdits} from './model.mjs';
 
 const $=id=>document.getElementById(id);
 const elem=(tag,text)=>{
@@ -41,9 +41,9 @@ function updateFields(){
   if(input.value!==draft[key])input.value=draft[key];
  }
 }
-function paintList(){
- const filtered=matchingSetups(records,$('reviewSearch').value,$('reviewFilter').value,chartLabel);
- list.replaceChildren(...filtered.map(record=>{
+function paintGroup(group,items,rows){
+ group.hidden=!rows.length;
+ items.replaceChildren(...rows.map(record=>{
   const li=elem('li'),button=elem('button');
   button.type='button';
   button.dataset.setup=record.id;
@@ -55,6 +55,12 @@ function paintList(){
   li.append(button);
   return li;
  }));
+}
+function paintList(){
+ const filtered=matchingSetups(records,$('reviewSearch').value,$('reviewFilter').value,chartLabel);
+ const {open,history}=groupReviewSetups(filtered);
+ paintGroup($('reviewOpenGroup'),$('reviewOpenList'),open);
+ paintGroup($('reviewHistoryGroup'),$('reviewHistoryList'),history);
  $('reviewEmpty').textContent=filtered.length?'':records.length?'No saved setups match these filters.':'No saved setups yet. Save a chart map in the Zone Planner, then come back to review it.';
 }
 function paintDetail(){
@@ -97,7 +103,10 @@ function refresh(){
    if(draft[key]===draft.base[key])draft[key]=draft.base[key]=record[key];
   }
  }
- if(!active||(!currentRecord()&&!drafts.has(active)))active=records[0]?.id??null;
+ if(!active||(!currentRecord()&&!drafts.has(active))){
+  const {open,history}=groupReviewSetups(records);
+  active=(open[0]??history[0])?.id??null;
+ }
  paintList();
  paintDetail();
 }
