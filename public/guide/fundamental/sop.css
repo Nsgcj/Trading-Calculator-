@@ -1,0 +1,14 @@
+.fundamental-sop { max-width: 58rem; overflow-wrap:anywhere; }
+.fundamental-sop nav { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0; }
+.fundamental-sop article { line-height:1.6; }
+.fundamental-sop article h1 { font-size:clamp(1.6rem, 6vw, 2.6rem); }
+.fundamental-sop article h2 { margin:1.5rem 0 .5rem; }
+.fundamental-sop article h3 { margin:1.15rem 0 .5rem; }
+.fundamental-sop article p, .fundamental-sop article li { margin:.45rem 0; }
+.fundamental-sop article ul, .fundamental-sop article ol { padding-inline-start:1.3rem; }
+.fundamental-sop article table { width:100%; border-collapse:collapse; table-layout:fixed; margin:.75rem 0; }
+.fundamental-sop article th, .fundamental-sop article td { border:1px solid #38565b; padding:.4rem; text-align:left; vertical-align:top; }
+.fundamental-sop article th { background:#173239; }
+.fundamental-sop article th:first-child { width:29%; }
+
+.fundamental-sop article th, .fundamental-sop article td { white-space:normal; overflow-wrap:anywhere; }

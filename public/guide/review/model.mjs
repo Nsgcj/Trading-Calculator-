@@ -36,6 +36,8 @@ const reviewTemplate = `Plan vs. actual
 Mode (paper / live):
 Session and intended hold (scalp / intraday / swing):
 Planned exit and invalidation:
+Unfilled entry expires at (time and time zone):
+If filled, expected follow-through and review time (not an exit order):
 Actual exit and reason:
 Followed the plan? What differed?
 Gross P&L:
@@ -44,7 +46,7 @@ Net P&L (leave blank if costs are unknown):
 One thing to repeat or change:`;
 
 export function appendReviewTemplate(notes, limit = 4000){
- if(typeof notes !== 'string' || notes.includes(reviewTemplate)) return null;
+ if(typeof notes !== 'string' || /^Plan vs\. actual$/m.test(notes)) return null;
  const next = notes+(notes.trim() ? '\n\n' : '')+reviewTemplate;
  return next.length<=limit ? next : null;
 }
