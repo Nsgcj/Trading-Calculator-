@@ -285,7 +285,6 @@ $('runReview').addEventListener('click',async()=>{
  const checks='<section aria-label="Decision card" class="guide-decision"><h3>Decision card</h3><dl>'+
   '<dt>Direction</dt><dd>'+esc(card.direction)+'<small>'+esc(card.source)+'</small></dd>'+
   '<dt>Planning status</dt><dd>'+esc(card.status)+'<small>Selected fields only. Not permission to trade live.</small></dd>'+
-  '<dt>Next action</dt><dd>'+esc(card.next)+'</dd></dl></section><p>'+Object.keys(chosen).length+
   '<dt>Next action</dt><dd>'+esc(card.next)+'</dd>'+
   '<dt>Marked context / level</dt><dd>'+esc(card.location)+'</dd>'+
   '<dt>Recorded trigger evidence</dt><dd>'+esc(card.trigger)+'</dd>'+

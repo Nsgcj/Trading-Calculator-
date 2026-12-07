@@ -4,6 +4,8 @@
 .review-layout { display: grid; gap: 14px; margin-block: 16px; align-items: start; }
 .review-layout > section { min-width: 0; }
 .review-filters { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#reviewOpenGroup:not([hidden]) + #reviewHistoryGroup { margin-top: 1rem; }
+#reviewList h3 { margin-block: .65rem .25rem; font-size: 1rem; }
 .review-list, .review-entry-list { list-style: none; padding: 0; margin: .6rem 0; display: grid; gap: .5rem; }
 .review-list button { width: 100%; background: transparent; color: inherit; cursor: pointer; border: 1px solid var(--g-line); border-radius: 8px; padding: .65rem; text-align: left; min-height: 48px; overflow-wrap: anywhere; }
 .review-list button[aria-current="true"] { border-color: var(--g-accent); box-shadow: 0 0 0 1px var(--g-accent); }
