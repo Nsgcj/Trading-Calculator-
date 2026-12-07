@@ -1,3 +1,4 @@
+import {decisionCard} from './decision-card.mjs';
 import {parseBlsCalendar} from './calendar.mjs';
 import {assistantLabels, readSetup, applyApproved, nextSetupQuestion, selectReviewPlan, makeReviewPrompt, releaseOverlap} from './assistant.mjs';
 import {assess, defaults, horizons, hydrate, modes, steps, storageKey} from './model.mjs';
@@ -151,6 +152,7 @@ function render(focus=false){
  const p=state.plans[state.mode];
  document.documentElement.dataset.guideMode=state.mode;
  $('zoneGuideLink').hidden=state.mode!=='fundamental';
+ $('fundamentalSopLink').hidden=state.mode!=='fundamental';
  $('modeButtons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode)));
  $('modeNote').textContent=modeDesc[state.mode];
  $('stepNav').innerHTML=steps.map((label,i)=>'<button type="button" data-step="'+i+'"'+(i===p.step?' aria-current="step"':'')+'><span class="guide-step-number">0'+(i+1)+'</span><span>'+label+'<small></small></span></button>').join('');
@@ -279,12 +281,18 @@ $('runReview').addEventListener('click',async()=>{
  const cap=result.maxFirst!==null?' Mathematical first-entry ceiling: '+number(result.maxFirst)+' units.':'';
  const proof=mode==='cm'?'CM requires the original play and Clock gate; missing access stays at WAIT.':
  'Fundamental requires a premarked Volume Profile zone and completed confirmation. A touch or sweep alone is not proof.';
- const checks='<h3>Risk Desk review: '+esc(result.status)+'</h3><p>'+Object.keys(chosen).length+
+ const card=decisionCard(chosen,result,mode,top);
+ const checks='<section aria-label="Decision card" class="guide-decision"><h3>Decision card</h3><dl>'+
+  '<dt>Direction</dt><dd>'+esc(card.direction)+'<small>'+esc(card.source)+'</small></dd>'+
+  '<dt>Planning status</dt><dd>'+esc(card.status)+'<small>Selected fields only. Not permission to trade live.</small></dd>'+
+  '<dt>Next action</dt><dd>'+esc(card.next)+'</dd>'+
+  '<dt>Marked context / level</dt><dd>'+esc(card.location)+'</dd>'+
+  '<dt>Recorded trigger evidence</dt><dd>'+esc(card.trigger)+'</dd>'+
+  '<dt>Stop / first target / effective setup cap</dt><dd>'+esc(card.stop)+' / '+esc(card.target)+' / '+esc(money(card.cap))+'</dd></dl></section><p>'+Object.keys(chosen).length+
  ' selected fields. Unshared information counts as unknown.</p><p>'+esc(proof)+'</p>'+
  (hard.length?'<h3>What blocks this plan</h3><ul>'+hard.map(i=>'<li>'+esc(i.text)+'</li>').join('')+'</ul>':'')+
  (open.length?'<h3>What’s missing or unverified</h3><ul>'+open.map(i=>'<li>'+esc(i.text)+'</li>').join('')+'</ul>':'')+
- (result.risk!==null?'<p>Calculated setup loss, including prior loss: '+esc(money(result.risk))+'.'+esc(cap)+'</p>':cap?'<p>'+esc(cap.trim())+'</p>':'')+
- (top?'<p><strong>Next check:</strong> '+esc(top.text)+'</p>':'');
+ (result.risk!==null?'<p>Calculated setup loss, including prior loss: '+esc(money(result.risk))+'.'+esc(cap)+'</p>':cap?'<p>'+esc(cap.trim())+'</p>':'');
  const renderCalendar=content=>{$('reviewOut').innerHTML=checks+content;};
  renderCalendar('');
  if(!$('checkCalendar').checked)return;

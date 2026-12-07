@@ -47,3 +47,10 @@ test('plan versus actual prompt preserves old notes and keeps unknown costs blan
  assert.equal(appendReviewTemplate('x'.repeat(3999)),null);
  assert.match(appendReviewTemplate(''),/^Plan vs\. actual/);
 });
+
+test('review prompt separates unfilled-entry expiry from post-fill review without duplicating older templates',()=>{
+ const text=appendReviewTemplate('Original note');
+ assert.match(text,/Unfilled entry expires at/);
+ assert.match(text,/If filled, expected follow-through and review time \(not an exit order\)/);
+ assert.equal(appendReviewTemplate('Old note\n\nPlan vs. actual\nMode: paper'),null);
+});
