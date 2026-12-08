@@ -5,6 +5,7 @@ import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,r
 import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit,PHIDIAS_ADVENT_PLATFORM_LAUNCH,getAdventSizingGate,ADVENT_PLAN_ONLY_MESSAGES} from './contests.mjs';
 import {mergeVestAccounts,readVestRoster} from './vest-accounts.mjs';
 import {createQuickSize} from './quick-size-app.mjs';
+import {setNumericCopyValue} from './numeric-clipboard.mjs';
 const STORAGE_KEY='chicken-man-riskdesk-v1';
 const $=id=>document.getElementById(id);
 const clone=o=>structuredClone(o);
@@ -415,6 +416,7 @@ function renderTicket(r){
  $('statusChip').className='state-chip '+(pending?'':r?.status==='CALCULATED'?'calculated':r?.status==='BLOCKED'?'blocked':'');
  $('statusChip').textContent=specRequest?'LOADING SPECS':quoteRequest?'QUOTING':good&&r.planOnly?'PLAN ONLY':r?.status??'PENDING';
  $('quantity').textContent=pending?'—':good?fmt(r.quantity,10):'NO TRADE';
+ setNumericCopyValue($('quantity'), !pending && good && !r.planOnly ? fmt(r.quantity,10) : null);
  $('quantityUnit').textContent=s.unit??'';
  $('estimatedCosts').textContent=good?usd(r.roundTripCosts):'—';
  $('allocationUsed').textContent=good?usd(Math.max(0,r.budget-r.risk)):'—';

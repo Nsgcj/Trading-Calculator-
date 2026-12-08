@@ -1,4 +1,5 @@
 import { calculateRiskReward } from './risk-reward.mjs';
+import { setNumericCopyValue } from './numeric-clipboard.mjs';
 
 const byId = id => document.getElementById(id);
 const section = byId('risk-reward');
@@ -23,6 +24,9 @@ if (section) {
     status.textContent = calculated
       ? (value.side === 'long' ? 'Long setup' : 'Short setup')
       : value.message;
+    setNumericCopyValue(byId('rrRisk'), calculated ? format(value.risk) : null);
+    setNumericCopyValue(byId('rrReward'), calculated ? format(value.reward) : null);
+    setNumericCopyValue(byId('rrRatio'), calculated ? format(value.rMultiple) : null);
     if (!calculated) return;
     byId('rrRisk').textContent = format(value.risk);
     byId('rrReward').textContent = format(value.reward);

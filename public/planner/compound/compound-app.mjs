@@ -1,3 +1,4 @@
+import { enhanceNumericInputs } from '../../numeric-clipboard.mjs';
 import { compoundHorizonDays, modelCompoundOdds, profitNeeded } from '../../compound-odds.mjs';
 import { batchFamily, indexCompoundBatches } from '../../compound-batches.mjs';
 import { writeZoneHandoff } from '../../compound-zone.mjs';
@@ -362,6 +363,7 @@ function addIndividual(saved) {
   }
   if (saved?.equity === undefined && picker.value) rowField(row, 'equity').value = selectableProfiles.find(profile => profile.id === picker.value)?.equity ?? '';
   rows.append(row);
+  enhanceNumericInputs(row);
   return row;
 }
 

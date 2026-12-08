@@ -32,3 +32,15 @@
 @media (max-width: 600px) {
   .atr-target-basis, .atr-target-results { grid-template-columns: 1fr; }
 }
+.atr-fib-options {
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 12px;
+  margin: 12px 0 0;
+}
+.atr-fib-options legend { font-weight: 600; }
+.atr-fib-options p { margin: 0 0 8px; }
+.atr-fib-options #atrFibStatus { margin: 8px 0 0; }
+.atr-target-result .numeric-action { min-height: 44px; margin-top: 4px; }
+.atr-target-result .numeric-action:disabled { opacity: .55; cursor: default; }
