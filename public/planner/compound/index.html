@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./compound.css">
   <link rel="stylesheet" href="../../numeric-clipboard.css">
   <script type="module" src="./compound-app.mjs"></script>
+  <script type="module" src="./risk-compare-app.mjs"></script>
   <script type="module" src="../../account-sync.mjs"></script>
 </head>
 <body>
@@ -36,6 +37,40 @@
         <p>See your dollar risk and profit milestones without entering trade history. Save separate sheets for any mix of accounts.</p>
         <a href="#compoundOdds" class="compound-horizon-link">Jump to the 30 / 60 / 90 day sheet ↓</a>
       </div>
+
+      <section class="panel compound-compare" id="risk-comparison" aria-labelledby="compareTitle">
+        <h2 id="compareTitle">Compare account risk</h2>
+        <p class="hedge-help">Cycle through saved accounts. Low, Medium and High use a percentage of usable drawdown, not account equity.</p>
+        <div class="compound-compare-switch">
+          <button class="link-button" type="button" id="comparePrevious" aria-label="Previous account">←</button>
+          <label class="field">Saved account<select id="compareAccount"></select></label>
+          <button class="link-button" type="button" id="compareNext" aria-label="Next account">→</button>
+        </div>
+        <p class="hedge-help" id="compareRoom"></p>
+        <div class="compound-compare-inputs">
+          <label class="field">Execution instrument<select id="compareInstrument"></select></label>
+          <label class="field">Average stop <small>Price points</small><input id="compareStop" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter distance"></label>
+          <label class="field">Average target <small>Price points</small><input id="compareTarget" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter distance"></label>
+        </div>
+        <div class="compound-compare-inputs">
+          <label class="field">Low risk %<input id="compareLow" type="number" min="0" max="100" step="any" inputmode="decimal" value="2"></label>
+          <label class="field">Medium risk %<input id="compareMedium" type="number" min="0" max="100" step="any" inputmode="decimal" value="5"></label>
+          <label class="field">High risk %<input id="compareHigh" type="number" min="0" max="100" step="any" inputmode="decimal" value="15"></label>
+        </div>
+        <details>
+          <summary>Reference price and estimated costs</summary>
+          <div class="compound-compare-inputs">
+            <label class="field">Direction<select id="compareSide"><option value="long">Long</option><option value="short">Short</option></select></label>
+            <label class="field">Reference entry price<input id="compareEntry" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label class="field">Round-trip fees ($ per unit)<input id="compareFees" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label class="field">Spread (ticks)<input id="compareSpread" type="number" min="0" step="any" inputmode="decimal"></label>
+            <label class="field">Slippage (ticks)<input id="compareSlippage" type="number" min="0" step="any" inputmode="decimal"></label>
+          </div>
+        </details>
+        <p class="hedge-help">Uses the typical distances you enter, not trade history. Stop rounds out and target distance rounds down to the tick. Blank costs are modeled as zero. This is a sizing estimate, not a margin check or trade signal.</p>
+        <p class="hedge-help" id="compareStatus" role="status"></p>
+        <div id="compareOutput"></div>
+      </section>
 
       <section class="panel compound-sheets" aria-label="Saved compound sheets">
         <label class="field">Saved sheets<select id="sheetPicker"></select></label>

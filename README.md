@@ -69,6 +69,10 @@ Use **Compound Calculator** to name and save multiple sheets in this browser. Ea
 
 Use **Hedge Review** for an existing hedge. Enter your chart invalidation level and last completed close. Review alerts progress from proximity to a break and then confirmed follow-through. The risk check protects the higher of peak equity minus allowed giveback and the firm floor plus reserve. It models the smallest trim that fits the entered adverse move and exit costs. Each account keeps its own drawdown room. Review results use fresh manual inputs each time.
 
+### Compare account risk
+
+At the top of Compound Calculator, use the arrows or saved-account picker to switch accounts without changing an existing sheet. Choose an execution instrument and enter your typical stop and target in price points. Edit Low, Medium, and High as percentages of usable drawdown. The live chart and table show the modeled size in native units, loss at the stop, and net result at the target. The app honors saved drawdown, reserve, any applicable daily allowance, and quantity limits. Enter a reference price when the venue has a minimum order value; optional costs default to zero. The comparison is not a trade-history average or margin check. Your comparison settings are saved in this browser only; the existing saved profiles and Compound sheets keep their normal sync behavior.
+
 ### Automatic entry and exit levels
 
 - Uncheck **Use manual stop-loss** or leave its input blank for an automatic stop. The default is a 1% adverse move from entry, adjusted to the instrument’s tick. Change the distance if you need a different scenario.
