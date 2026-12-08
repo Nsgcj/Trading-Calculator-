@@ -1,4 +1,4 @@
-import { DEFAULT_ACCOUNTS, getHeadroom } from './engine.mjs';
+import { DEFAULT_ACCOUNTS, DEFAULT_INSTRUMENTS, getHeadroom } from './engine.mjs';
 import { isTrackedVestAccount, mergeVestAccounts, readVestRoster } from './vest-accounts.mjs';
 
 const riskDeskStorageKey = 'chicken-man-riskdesk-v1';
@@ -31,4 +31,20 @@ export function readCompoundProfiles(storage) {
     riskDesk = JSON.parse((storage ?? globalThis.localStorage).getItem(riskDeskStorageKey));
   } catch {}
   return getCompoundProfiles(riskDesk, readVestRoster(storage));
+}
+
+export function readCompoundComparisonSource(storage = globalThis.localStorage) {
+  let saved;
+  try { saved = JSON.parse(storage.getItem(riskDeskStorageKey)); } catch {}
+  const roster = readVestRoster(storage);
+  const profiles = getCompoundProfiles(saved, roster);
+  const ids = new Set([...profiles.vest, ...profiles.individual].map(profile => profile.id));
+  const instruments = new Map(DEFAULT_INSTRUMENTS.map(spec => [spec.id, spec]));
+  if (Array.isArray(saved?.instruments)) {
+    for (const spec of saved.instruments) if (typeof spec?.id === 'string') instruments.set(spec.id, spec);
+  }
+  return {
+    accounts: mergeVestAccounts(saved?.accounts, roster).filter(account => ids.has(account?.id)),
+    instruments: [...instruments.values()],
+  };
 }
