@@ -165,3 +165,27 @@
 @media (max-width: 760px) {
   .compound-horizon-cards { grid-template-columns: 1fr; }
 }
+
+.compound-compare { padding: 1rem; margin: 0 0 1rem; min-width: 0; }
+.compound-compare h2 { margin: 0 0 .4rem; }
+.compound-compare-switch { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: .5rem; }
+.compound-compare-switch button { min-width: 44px; min-height: 44px; }
+.compound-compare select { width: 100%; }
+.compound-compare-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin: .65rem 0; }
+.compound-compare-inputs input { min-width: 0; width: 100%; }
+.compound-compare-inputs small { display: block; }
+.compound-compare-scroll { overflow: auto; width: 100%; }
+.compound-compare-scroll table { min-width: 33rem; }
+.compound-compare-chart { display: grid; gap: .5rem; margin: .8rem 0; }
+.compound-compare-chart:empty { display: none; }
+.compound-compare-bar-group { display: grid; gap: .2rem; }
+.compound-compare-bar-line { display: grid; grid-template-columns: 6.6rem 1fr 5rem; align-items: center; gap: .45rem; font-size: .8rem; }
+.compound-compare-bar-line > :last-child { text-align: right; }
+.compound-compare-track { min-width: 0; background: #263246; height: .5rem; border-radius: 3px; }
+.compound-compare-track span { display: block; height: 100%; border-radius: inherit; }
+.compound-compare-track .loss { background: #ff867c; }
+.compound-compare-track .gain { background: #54d9ad; }
+@media (max-width: 600px) {
+  .compound-compare-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compound-compare-inputs .field:has(#compareInstrument) { grid-column: 1 / -1; }
+}
