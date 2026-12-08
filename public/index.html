@@ -12,10 +12,12 @@
   <link rel="stylesheet" href="./atr-targets.css" />
   <link rel="stylesheet" href="./desk-flow.css" />
   <link rel="stylesheet" href="./daily-tools.css" />
+  <link rel="stylesheet" href="./numeric-clipboard.css" />
   <script type="module" src="./app.mjs"></script>
   <script type="module" src="./desk-flow.mjs"></script>
   <script type="module" src="./risk-reward-app.mjs"></script>
   <script type="module" src="./atr-targets-app.mjs"></script>
+  <script type="module" src="./numeric-clipboard.mjs"></script>
   <script type="module" src="./account-callback.mjs"></script>
   <script type="module" src="./account-sync.mjs"></script>
 </head><body>
@@ -68,17 +70,17 @@
         <div class="quick-content">
           <form id="rrForm" autocomplete="off">
             <div class="rr-fields">
-              <div class="field"><label for="rrEntry">Entry price</label><input id="rrEntry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
-              <div class="field"><label for="rrStop">Stop price</label><input id="rrStop" type="number" step="any" inputmode="decimal" placeholder="e.g. 7395" /></div>
-              <div class="field"><label for="rrTarget">Target price <small>(for R/R)</small></label><input id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
+              <div class="field"><label for="rrEntry">Entry price</label><input data-number-paste id="rrEntry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
+              <div class="field"><label for="rrStop">Stop price</label><input data-number-paste id="rrStop" type="number" step="any" inputmode="decimal" placeholder="e.g. 7395" /></div>
+              <div class="field"><label for="rrTarget">Target price <small>(for R/R)</small></label><input data-number-paste id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
               <div class="field"><label for="rrSide">Direction</label><select id="rrSide"><option value="auto">Auto</option><option value="long">Long</option><option value="short">Short</option></select></div>
             </div>
             <div aria-live="polite">
               <p id="rrStatus" class="quick-status">Enter entry, stop, and target prices.</p>
               <dl id="rrResult" class="rr-result" hidden>
-                <div><dt>Risk</dt><dd id="rrRisk"></dd></div>
-                <div><dt>Potential reward</dt><dd id="rrReward"></dd></div>
-                <div><dt>Risk : reward</dt><dd id="rrRatio"></dd></div>
+                <div><dt>Risk</dt><dd class="numeric-copy-result"><span id="rrRisk"></span><button type="button" class="numeric-action" data-number-copy="rrRisk" aria-label="Copy risk distance" hidden>Copy</button></dd></div>
+                <div><dt>Potential reward</dt><dd class="numeric-copy-result"><span id="rrReward"></span><button type="button" class="numeric-action" data-number-copy="rrReward" aria-label="Copy reward distance" hidden>Copy</button></dd></div>
+                <div><dt>Risk : reward</dt><dd class="numeric-copy-result"><span id="rrRatio"></span><button type="button" class="numeric-action" data-number-copy="rrRatio" aria-label="Copy reward multiple" hidden>Copy</button></dd></div>
               </dl>
             </div>
             <p class="quick-help">Distances are in price units, not account dollars. A ratio of 1 : 2 (2R) means twice the potential reward as risk, before fees and slippage.</p>
@@ -94,16 +96,31 @@
           <p class="quick-help" id="atrTargetsHelp">Use one price level that broke and held on the retest. Enter raw ATR(14) readings in price units for the same asset, from closed 15m, 1H and 4H candles. Not ATR%, dollars at risk, or ticks.</p>
           <form id="atrTargetsForm" autocomplete="off" aria-describedby="atrTargetsHelp">
             <div class="atr-target-basis">
-              <div class="field"><label for="atrAnchor">Broken &amp; held level</label><input id="atrAnchor" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
+              <div class="field"><label for="atrAnchor">Broken &amp; held level</label><input id="atrAnchor" data-number-paste type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
               <div class="field"><label for="atrDirection">Direction</label><select id="atrDirection"><option value="">Choose direction</option><option value="long">Long: add ATR</option><option value="short">Short: subtract ATR</option></select></div>
             </div>
+            <fieldset class="atr-fib-options">
+              <legend>TradingView Fib ratios (optional)</legend>
+              <p class="quick-help">Use the same opening range: set Fib 0 at the low and 1 at the high. Turn off log-based Fib levels.</p>
+              <div class="atr-target-basis">
+                <div class="field"><label for="atrOpposite" id="atrOppositeLabel">Other opening-range edge</label><input id="atrOpposite" data-number-paste type="number" step="any" inputmode="decimal" /></div>
+                <div class="field"><label for="atrTick">Chart tick size (optional)</label><input id="atrTick" data-number-paste type="number" step="any" inputmode="decimal" placeholder="e.g. 0.10 for COMEX gold" /></div>
+              </div>
+              <p id="atrFibStatus" class="quick-help"></p>
+            </fieldset>
             <div class="atr-target-results">
-              <div class="atr-target-result field"><label for="atrValue-15m">15m ATR(14)</label><input id="atrValue-15m" type="number" step="any" inputmode="decimal" /><p>15m 1× ATR target <output id="atrOutput-15m" for="atrValue-15m atrAnchor atrDirection">Enter ATR</output></p></div>
-              <div class="atr-target-result field"><label for="atrValue-1h">1H ATR(14)</label><input id="atrValue-1h" type="number" step="any" inputmode="decimal" /><p>1H 1× ATR target <output id="atrOutput-1h" for="atrValue-1h atrAnchor atrDirection">Enter ATR</output></p></div>
-              <div class="atr-target-result field"><label for="atrValue-4h">4H ATR(14)</label><input id="atrValue-4h" type="number" step="any" inputmode="decimal" /><p>4H 1× ATR target <output id="atrOutput-4h" for="atrValue-4h atrAnchor atrDirection">Enter ATR</output></p></div>
+              <div class="atr-target-result field"><label for="atrValue-15m">15m ATR(14)</label><input id="atrValue-15m" data-number-paste type="number" step="any" inputmode="decimal" /><p>15m 1× ATR target <output id="atrOutput-15m" for="atrValue-15m atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-15m" aria-label="Copy 15m target price" disabled>Copy</button></p>
+                <p>Fib ratio <output id="atrFib-15m" for="atrValue-15m atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-15m" aria-label="Copy 15m Fib ratio" disabled>Copy</button></p>
+              </div>
+              <div class="atr-target-result field"><label for="atrValue-1h">1H ATR(14)</label><input id="atrValue-1h" data-number-paste type="number" step="any" inputmode="decimal" /><p>1H 1× ATR target <output id="atrOutput-1h" for="atrValue-1h atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-1h" aria-label="Copy 1H target price" disabled>Copy</button></p>
+                <p>Fib ratio <output id="atrFib-1h" for="atrValue-1h atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-1h" aria-label="Copy 1H Fib ratio" disabled>Copy</button></p>
+              </div>
+              <div class="atr-target-result field"><label for="atrValue-4h">4H ATR(14)</label><input id="atrValue-4h" data-number-paste type="number" step="any" inputmode="decimal" /><p>4H 1× ATR target <output id="atrOutput-4h" for="atrValue-4h atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-4h" aria-label="Copy 4H target price" disabled>Copy</button></p>
+                <p>Fib ratio <output id="atrFib-4h" for="atrValue-4h atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-4h" aria-label="Copy 4H Fib ratio" disabled>Copy</button></p>
+              </div>
             </div>
             <p id="atrTargetsStatus" class="quick-status" role="status">Enter the held level and choose long or short.</p>
-            <p class="quick-help">Target = held level ± 1× that timeframe’s ATR. These are unrounded price guides only; verify the venue’s tick size before using them. This tool doesn’t confirm the retest or change your trade plan, stop, risk or size.</p>
+            <p class="quick-help">Target = held level ± 1× that timeframe’s ATR. Prices are unrounded unless you enter a chart tick size. These are chart guides only. This tool doesn’t confirm the retest or change your trade plan, stop, risk or size.</p>
             <button id="atrClear" type="button" class="quick-copy">Clear ATR targets</button>
           </form>
         </div>
@@ -117,15 +134,15 @@
           <button type="button" id="flowUseVestBTC" class="quick-copy" hidden>Use Vest BTC-PERP</button>
           <div class="flow-fields">
             <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop (futures / FX lots)</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
-            <div class="field"><label for="flowEquity">Current equity (USD)</label><input id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
-            <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">How much more you can lose before your account or personal limit.</small></div>
-            <div class="field"><label for="flowPct">Risk (% of equity)</label><input id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
-            <div class="field"><label for="flowDollars">Risk cap (USD)</label><input id="flowDollars" type="number" min="0" step="any" inputmode="decimal"></div>
-            <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowEquity">Current equity (USD)</label><input data-number-paste id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input data-number-paste id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">How much more you can lose before your account or personal limit.</small></div>
+            <div class="field"><label for="flowPct">Risk (% of equity)</label><input data-number-paste id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowDollars">Risk cap (USD)</label><input data-number-paste id="flowDollars" type="number" min="0" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input data-number-paste id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
           </div>
           <div class="flow-fields" id="flowStyleInputs">
             <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used only to estimate required margin.</small></div>
-            <div class="field" id="flowFreeMarginField" hidden><label for="flowFreeMargin">Available margin on venue (USD equivalent, optional)</label><input id="flowFreeMargin" type="number" min="0" step="any" inputmode="decimal"><small>Use the venue’s available margin, not your allowed drawdown or account equity.</small></div>
+            <div class="field" id="flowFreeMarginField" hidden><label for="flowFreeMargin">Available margin on venue (USD equivalent, optional)</label><input data-number-paste id="flowFreeMargin" type="number" min="0" step="any" inputmode="decimal"><small>Use the venue’s available margin, not your allowed drawdown or account equity.</small></div>
             <div class="field" id="flowCashField" hidden><label for="flowCash">Buying power for shares / spot (optional)</label><input id="flowCash" type="number" min="0" step="any" inputmode="decimal"><small>Defaults to current equity for cash instruments. Derivative margin varies by venue.</small></div>
           </div>
           <p class="micro-note" id="flowStyleHelp"></p>
@@ -150,10 +167,10 @@
           <p id="flowSizeStatus" class="flow-result-notice" role="status"></p>
           <a id="flowFixStop" href="#risk-reward" class="link-button" hidden>Go back to the stop price</a>
           <dl class="rr-result flow-output" aria-label="Trade sizing result">
-            <div><dt>Effective risk cap</dt><dd id="flowRiskOut">—</dd></div>
-            <div><dt>Position size</dt><dd id="flowSizeOut">Awaiting inputs</dd></div>
-            <div><dt>Modeled loss at stop</dt><dd id="flowLossOut">—</dd></div>
-            <div><dt>Estimated reward at target</dt><dd id="flowRewardOut">—</dd></div>
+            <div><dt>Effective risk cap</dt><dd class="numeric-copy-result"><span id="flowRiskOut">—</span><button type="button" class="numeric-action" data-number-copy="flowRiskOut" aria-label="Copy effective risk cap" hidden>Copy</button></dd></div>
+            <div><dt>Position size</dt><dd class="numeric-copy-result"><span id="flowSizeOut">Awaiting inputs</span><button type="button" class="numeric-action" data-number-copy="flowSizeOut" aria-label="Copy position size" hidden>Copy</button></dd></div>
+            <div><dt>Modeled loss at stop</dt><dd class="numeric-copy-result"><span id="flowLossOut">—</span><button type="button" class="numeric-action" data-number-copy="flowLossOut" aria-label="Copy modeled loss" hidden>Copy</button></dd></div>
+            <div><dt>Estimated reward at target</dt><dd class="numeric-copy-result"><span id="flowRewardOut">—</span><button type="button" class="numeric-action" data-number-copy="flowRewardOut" aria-label="Copy estimated reward" hidden>Copy</button></dd></div>
           </dl>
           <div id="flowExecution" class="flow-execution" hidden>
             <p id="flowNativeRate"></p><p id="flowMarginStatus"></p><p id="flowContract"></p><p id="flowAppliedStop"></p><p id="flowExposure"></p><p id="flowPostStop"></p><p id="flowTargetNote"></p>
@@ -166,15 +183,15 @@
             <p class="micro-note">One risk cap, two alternative trades. Enter the second market’s entry and stop. This compares sizing, not the second account’s margin or firm limits. Don’t add the two sizes together.</p>
             <div class="flow-fields">
               <div class="field"><label for="flowCompareInstrument">Compare with</label><select id="flowCompareInstrument"><option value="">Choose an instrument</option></select></div>
-              <div class="field"><label for="flowCompareEntry">Comparison entry</label><input id="flowCompareEntry" type="number" min="0" step="any" inputmode="decimal"></div>
-              <div class="field"><label for="flowCompareStop">Comparison stop</label><input id="flowCompareStop" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowCompareEntry">Comparison entry</label><input data-number-paste id="flowCompareEntry" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowCompareStop">Comparison stop</label><input data-number-paste id="flowCompareStop" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowCompareFee">Comparison round-trip fee per native unit (USD)</label><input id="flowCompareFee" type="number" min="0" step="any" inputmode="decimal"></div>
             </div>
             <button class="quick-copy" id="flowCompareUsePrices" type="button">Copy entry and stop (same price scale only)</button>
             <dl class="rr-result flow-output" aria-label="Same-risk comparison">
               <div><dt>Shared risk cap</dt><dd id="flowCompareCap">—</dd></div>
               <div><dt>Primary size</dt><dd id="flowComparePrimary">—</dd></div>
-              <div><dt>Comparison size</dt><dd id="flowCompareSize">—</dd></div>
+              <div><dt>Comparison size</dt><dd class="numeric-copy-result"><span id="flowCompareSize">—</span><button type="button" class="numeric-action" data-number-copy="flowCompareSize" aria-label="Copy comparison size" hidden>Copy</button></dd></div>
               <div><dt>Comparison loss at stop</dt><dd id="flowCompareLoss">—</dd></div>
             </dl>
             <p id="flowCompareStatus" class="micro-note" role="status"></p>
@@ -197,11 +214,11 @@
 
             <div class="field"><label for="quickRiskMode">Risk mode</label><select id="quickRiskMode"></select></div>
             <div class="field"><label for="quickStopUnit">Stop unit</label><select id="quickStopUnit"><option value="points">Points</option><option value="ticks">Ticks</option><option value="pips">Pips</option></select></div>
-            <div class="field" data-quick-single><label for="quickDollars">Dollar risk at stop <span>USD</span></label><input id="quickDollars" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 1.00" aria-describedby="quickDollarHelp" /><small class="quick-help" id="quickDollarHelp">Risk dollars, not margin or order value.</small></div>
-            <div class="field" data-quick-single><label for="quickDistance">Stop distance</label><input id="quickDistance" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" /></div>
+            <div class="field" data-quick-single><label for="quickDollars">Dollar risk at stop <span>USD</span></label><input data-number-paste id="quickDollars" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 1.00" aria-describedby="quickDollarHelp" /><small class="quick-help" id="quickDollarHelp">Risk dollars, not margin or order value.</small></div>
+            <div class="field" data-quick-single><label for="quickDistance">Stop distance</label><input data-number-paste id="quickDistance" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10" /></div>
             <div class="field" data-quick-grid hidden><label for="quickBasis">Compare allowances by</label><select id="quickBasis" aria-describedby="quickBasisHelp"><option value="drawdown">Remaining drawdown</option><option value="capital">Percentage of equity</option></select><small class="quick-help" id="quickBasisHelp">Usable drawdown caps each allowance before risk mode.</small></div>
             <div class="field" data-quick-grid hidden><label for="quickStops">Stop distances</label><input id="quickStops" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 5, 10, 20, 30" aria-describedby="quickStopsHelp" /><small class="quick-help" id="quickStopsHelp">Separate with commas. Clear to use the instrument presets.</small></div>
-            <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
+            <div id="quickEntryField" class="field" hidden><label for="quickEntry">Price for minimum order value</label><input data-number-paste id="quickEntry" type="number" min="0" step="any" inputmode="decimal" /></div>
           </div>
           <p class="micro-note" id="flowBudgetStatus" role="status"></p>
           <div id="quickDollarResult" class="quick-selection" aria-live="polite"></div>
@@ -289,7 +306,7 @@
               <a id="contestLaunchSource" class="link-button" target="_blank" rel="noopener noreferrer">Platform activation FAQ</a>
             </div>
           </section>
-          <div class="field-row"><div class="field"><label for="equity">Current equity <span>USD</span></label><input type="number" id="equity" step="any" min="0" inputmode="decimal" /></div><div class="field"><label for="floor"><span id="accountFloorLabel">Current failure floor</span> <span>USD</span></label><input type="number" id="floor" step="any" min="0" inputmode="decimal" /></div></div>
+          <div class="field-row"><div class="field"><label for="equity">Current equity <span>USD</span></label><input data-number-paste type="number" id="equity" step="any" min="0" inputmode="decimal" /></div><div class="field"><label for="floor"><span id="accountFloorLabel">Current failure floor</span> <span>USD</span></label><input data-number-paste type="number" id="floor" step="any" min="0" inputmode="decimal" /></div></div>
           <div class="field-row"><div class="field"><label for="reserve">Extra safety reserve <span>USD</span></label><input type="number" id="reserve" step="any" min="0" inputmode="decimal" /></div><div class="field"><label for="dailyRemaining">Daily risk remaining <span>USD</span></label><input type="number" id="dailyRemaining" step="any" min="0" inputmode="decimal" placeholder="Not set" /></div></div>
           <p class="micro-note" id="dailyRemainingBasis"></p>
           <div class="check-row"><input id="noDailyLimit" type="checkbox" /><label for="noDailyLimit">No daily loss cap applies to this profile</label></div>
@@ -313,13 +330,13 @@
             <div class="check-row"><input id="useStop" type="checkbox" checked /><label for="useStop">Use manual stop-loss</label></div>
             <div class="check-row"><input id="useTarget" type="checkbox" checked /><label for="useTarget">Customize take-profit</label></div>
           </div>
-          <div class="field-row"><div class="field"><label for="entry">Entry price</label><input type="number" id="entry" step="any" inputmode="decimal" aria-describedby="quoteStatus" /><button type="button" id="currentPrice" class="link-button">Refresh public price</button></div><div class="field" id="stopModeField"><label for="stopMode">Stop expressed as</label><select id="stopMode"><option value="price">Actual stop price</option><option value="points">Points / price movement</option><option value="ticks">Ticks</option><option value="pips">Pips (FX only)</option><option value="budget">From drawdown budget</option></select></div></div>
+          <div class="field-row"><div class="field"><label for="entry">Entry price</label><input data-number-paste type="number" id="entry" step="any" inputmode="decimal" aria-describedby="quoteStatus" /><button type="button" id="currentPrice" class="link-button">Refresh public price</button></div><div class="field" id="stopModeField"><label for="stopMode">Stop expressed as</label><select id="stopMode"><option value="price">Actual stop price</option><option value="points">Points / price movement</option><option value="ticks">Ticks</option><option value="pips">Pips (FX only)</option><option value="budget">From drawdown budget</option></select></div></div>
           <p class="micro-note" id="quoteStatus" role="status"></p>
           <a class="link-button" id="mnqQuoteSource" href="https://www.cmegroup.com/markets/equities/nasdaq/micro-e-mini-nasdaq-100.quotes.html" target="_blank" rel="noopener noreferrer" hidden>View delayed MNQ quotes on CME</a>
           <div class="field-row">
             <div class="field" id="assumedMoveField" hidden><label for="assumedMove">Automatic stop distance (%)</label><input id="assumedMove" type="number" min="0.01" max="99.99" step="any" value="1" inputmode="decimal" aria-describedby="scenarioHelp" /></div>
-            <div class="field" id="manualStopField"><label for="stopInput" id="stopLabel">Structural stop price</label><input type="number" id="stopInput" step="any" inputmode="decimal" /></div>
-            <div class="field" id="plannedQuantityField" hidden><label for="plannedQuantity">Planned quantity <span id="plannedQuantityUnit"></span></label><input type="number" id="plannedQuantity" min="0" step="any" inputmode="decimal" aria-describedby="budgetStopNote" /></div>
+            <div class="field" id="manualStopField"><label for="stopInput" id="stopLabel">Structural stop price</label><input data-number-paste type="number" id="stopInput" step="any" inputmode="decimal" /></div>
+            <div class="field" id="plannedQuantityField" hidden><label for="plannedQuantity">Planned quantity <span id="plannedQuantityUnit"></span></label><input data-number-paste type="number" id="plannedQuantity" min="0" step="any" inputmode="decimal" aria-describedby="budgetStopNote" /></div>
             <div class="field" id="targetModeField"><label for="targetMode">Take-profit method</label><select id="targetMode"><option value="stop">From stop distance</option><option value="budget">From drawdown budget</option></select></div>
           </div>
           <p class="micro-note" id="scenarioHelp" hidden>Automatic stop defaults to a 1% adverse move from entry.</p>
@@ -327,7 +344,7 @@
           <p class="micro-note" id="manualStopNote">Enter the technical invalidation price or distance to calculate the maximum position size.</p>
           <p class="micro-note" id="budgetStopNote" hidden>Enter the size you plan to trade. The calculated stop fits the selected loss budget after estimated costs and tick rounding.</p>
           <div class="field-row">
-            <div class="field" id="rrField"><label for="rr" id="rrLabel">Target stop-distance multiple</label><input type="number" id="rr" step="any" min="0.01" value="3" inputmode="decimal"/></div>
+            <div class="field" id="rrField"><label for="rr" id="rrLabel">Target stop-distance multiple</label><input data-number-paste="target price or multiple" type="number" id="rr" step="any" min="0.01" value="3" inputmode="decimal"/></div>
           </div>
           <p class="micro-note" id="autoTargetNote" hidden>Automatic take-profit uses 3× the stop distance.</p>
           <p class="micro-note" id="budgetTargetNote" hidden>The target aims for net profit equal to the selected loss budget times this multiple, accounting for estimated costs and tick size.</p>
@@ -355,7 +372,7 @@
           <div class="panel-title"><div><div class="section-kicker">03 / THE DECISION</div><h2>Position ticket</h2></div><span class="state-chip" id="statusChip">PENDING</span></div>
           <div class="ticket">
             <div class="ticket-eyebrow" id="quantityCaption">MAX POSITION SIZE · NATIVE PLATFORM UNITS</div>
-            <div class="ticket-big"><strong id="quantity">—</strong><span id="quantityUnit">units</span></div>
+            <div class="ticket-big"><strong id="quantity">—</strong><span id="quantityUnit">units</span><button type="button" class="numeric-action" data-number-copy="quantity" aria-label="Copy advanced position size" hidden>Copy size</button></div>
             <p id="quantityHint">Set your account, instrument and stop.</p>
             <div class="ticket-divider"></div>
             <div class="ticket-line"><span id="lossLabel">Planned stop loss</span><b class="red" id="actualRisk">—</b></div>

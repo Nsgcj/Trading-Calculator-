@@ -7,6 +7,7 @@ import { sheetChoices, planSize, compareNativeRisk, nativeOrderType } from './de
 
 import { positionCompoundKey, positionCompoundAccount } from './compound-sheet.mjs';
 import { fetchContractSpec, supportsContractLookup } from './contract-specs.mjs';
+import { setNumericCopyValue } from './numeric-clipboard.mjs';
 
 const $ = id => document.getElementById(id);
 const read = id => $(id).validity.badInput ? NaN : $(id).value === '' ? undefined : $(id).valueAsNumber;
@@ -86,6 +87,7 @@ function renderComparison(fields,primary) {
   $('flowCompareCap').textContent=money(result.cap);
   $('flowComparePrimary').textContent=primary;
   $('flowCompareSize').textContent=Number.isFinite(qty)?fmt(qty,12)+' '+quantityUnit(next.unit,qty)+(result.overRisk?' · Over-risked':''):result.state==='blocked'?'No trade':'—';
+  setNumericCopyValue($('flowCompareSize'), Number.isFinite(qty) && !result.overRisk ? fmt(qty,12) : null);
   $('flowCompareLoss').textContent=money(Number.isFinite(qty)?shown.risk:NaN);
   const minimum=result.result?.orderMath?.minimumRisk??shown?.minimumUnitRisk;
   const warning=shown?.warnings?.find(msg=>/specification NOT verified/.test(msg));
@@ -149,6 +151,12 @@ function renderSize() {
   $('flowSizeOut').textContent=sized ? fmt(result.quantity,12)+' '+quantityUnit(instrument.unit,result.quantity)+(report.preview?.kind==='minimum'?' (venue minimum)':'') : report.state==='stop'?'Fix stop':missingSpec?'Needs contract specs':blocked?'No trade':'Awaiting inputs';
   $('flowLossOut').textContent=money(result?.risk);
   $('flowRewardOut').textContent=sized&&Number.isFinite(report.reward)?money(report.reward):sized?'Enter valid target':'—';
+  setNumericCopyValue($('flowRiskOut'), report.cap);
+  // A quantity that fails hard risk or margin checks stays visible with its
+  // warning, but is not offered as a paste-ready order quantity.
+  setNumericCopyValue($('flowSizeOut'), !pending && sized && !report.overRisk && !report.marginShort && !report.qtyOver ? fmt(result.quantity,12) : null);
+  setNumericCopyValue($('flowLossOut'), !pending && sized ? result.risk : null);
+  setNumericCopyValue($('flowRewardOut'), !pending && sized ? report.reward : null);
   $('flowFixStop').hidden=report.state!=='stop';
   $('flowSizeStatus').textContent=pending?'Refreshing contract specifications…':
     report.checkIssue || (report.overRisk?'Over-risked by '+money(result.risk-report.cap)+'. Size shown for planning only; it does not fit your risk cap.':
