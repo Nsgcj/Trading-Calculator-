@@ -1,5 +1,5 @@
 import { calculateRiskReward } from './risk-reward.mjs';
-import { sizePosition, roundQuantityDown, resolveSizingSpec, hyperliquidBTCTick, isHyperliquidBTC } from './engine.mjs';
+import { RISK_TIERS, getHeadroom, getRiskBudget, sizePosition, roundQuantityDown, resolveSizingSpec, hyperliquidBTCTick, isHyperliquidBTC } from './engine.mjs';
 import { computeSheet } from './compound-sheet.mjs';
 
 const present = value => value !== undefined && value !== null && value !== '';
@@ -9,19 +9,25 @@ const types = new Set(['prop', 'perp', 'personal']);
 
 export function allocation(input = {}) {
   const {type} = input;
-  const {equity, room, percent, dollars, daily, goal, maxQty} = Object.fromEntries(
-    ['equity','room','percent','dollars','daily','goal','maxQty'].map(key => [key, amount(input[key])]));
+  const {equity, room, percent, dollars, daily, goal, maxQty, reserve, committedRisk} = Object.fromEntries(
+    ['equity','room','percent','dollars','daily','goal','maxQty','reserve','committedRisk'].map(key => [key, amount(input[key])]));
   if (!types.has(type)) return {issue:'Choose Prop, Perpetuals, or Personally funded.'};
   if (!ok(equity,0.000001)) return {issue:'Enter current equity above zero.'};
   if (!ok(room) || room > equity || (room > 0 && equity-room===equity)) return {issue:'Enter remaining drawdown between zero and your current equity.'};
   if (percent !== undefined && (!ok(percent) || percent > 100)) return {issue:'Enter a risk percentage from 0 to 100.'};
   if (dollars !== undefined && !ok(dollars)) return {issue:'Enter a nonnegative dollar risk cap.'};
   if (daily !== undefined && !ok(daily)) return {issue:'Enter nonnegative remaining daily loss room.'};
-  if (goal !== undefined && !ok(goal)) return {issue:'Enter a nonnegative profit goal.'};
   if (maxQty !== undefined && !ok(maxQty)) return {issue:'Enter a nonnegative maximum quantity.'};
-  if (percent === undefined && dollars === undefined) return {issue:'Enter a risk percentage or a dollar cap.'};
-  const cap = Math.min(room, daily ?? Infinity, dollars ?? Infinity, percent === undefined ? Infinity : equity * (percent / 100));
-  return {cap, goal, account:{equity, floor:equity-room, reserve:0, dailyRemaining:daily, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, verified:false}};
+  if (reserve !== undefined && !ok(reserve)) return {issue:'Enter a nonnegative safety reserve.'};
+  if (committedRisk !== undefined && !ok(committedRisk)) return {issue:'Enter nonnegative risk already committed to open positions or orders.'};
+  const preset = RISK_TIERS.find(tier => tier.key === input.tier);
+  if (input.tier && input.tier !== 'custom' && !preset) return {issue:'Choose a valid risk tier.'};
+  if (!preset && percent === undefined && dollars === undefined) return {issue:'Choose a risk tier or enter a custom percentage or dollar cap.'};
+  const fraction=Math.min(preset ? preset.initial/100 : 1, percent === undefined ? 1 : percent/100);
+  const account={equity, floor:equity-room, reserve, committedRisk, dailyRemaining:daily, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, verified:false};
+  const usable=getHeadroom(account)?.usable;
+  const cap=Math.min(getRiskBudget(account,fraction), dollars ?? Infinity);
+  return {cap, goal:ok(goal)?goal:undefined, goalIssue:goal!==undefined&&!ok(goal), account, usable, fraction, tier:preset?.key};
 }
 
 export const isPerpetual = instrument => /perpetual|perp|linear swap/i.test(instrument?.asset??'')
@@ -52,6 +58,7 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
     return {...out,state:'stop',issue:`For a ${side}, use a stop ${relation} your ${entry.toLocaleString('en-US')} entry. Your stop is ${stop.toLocaleString('en-US')}. No size calculated.`};
   }
   if (!instrument?.id) return {...out,state:'instrument',issue:'Choose a sizing instrument and venue.'};
+  if (input.platform && input.platform!=='custom' && instrument.platform!==input.platform) return {...out,state:'instrument',issue:'Choose the exact execution instrument on the selected account’s platform.'};
   const isPerp=isPerpetual(instrument);
   if (input.type==='perp'&&!isPerp) return {...out,state:'instrument',issue:'Choose your venue’s perpetual contract, not the futures or spot version.'};
   if (input.type==='prop'&&isPerp) return {...out,state:'instrument',issue:'A perpetual is still selected. For funded futures choose your micro or mini futures symbol, or choose Perpetuals if that is what your account trades.'};
@@ -66,6 +73,7 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   if (input.type==='perp' && freeMargin!==undefined && !ok(freeMargin)) return {...out,state:'blocked',issue:'Enter nonnegative available margin or leave it blank.'};
   if (input.type==='personal' && cash!==undefined && !ok(cash)) return {...out,state:'blocked',issue:'Enter nonnegative buying power or leave it blank.'};
   const account={...model.account};
+  const plannedCap=account.maxQuantity;
   const point=Number(instrument.pointValueQuote)*Number(instrument.quoteToUSD);
   const unitNotional=entry*point;
   const spot=/equity|stock|etf|crypto spot/i.test(instrument.asset??'') && !isPerp && instrument.platform!=='futures';
@@ -73,9 +81,16 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   if (Number.isFinite(available)&&unitNotional>0) {
     account.maxQuantity=Math.min(account.maxQuantity??Infinity,available/unitNotional);
   }
+  // A margin check may shrink the automatic size, but never changes the risk budget or stop.
+  const feeCushion = Number(costs.feePerUnit ?? 0);
+  const marginPerUnit = input.type==='perp' && leverage!==undefined && Number.isFinite(unitNotional)
+    && ok(feeCushion) ? unitNotional/leverage+feeCushion : undefined;
+  const marginQuantityLimit = Number.isFinite(marginPerUnit) && freeMargin!==undefined
+    ? freeMargin/marginPerUnit : undefined;
+  if (Number.isFinite(marginQuantityLimit)) account.maxQuantity=Math.min(account.maxQuantity??Infinity,marginQuantityLimit);
   const result=sizePosition({
-    ...costs,account,instrument,side,riskFraction:Math.min(1,model.cap/(model.account.equity-model.account.floor)),dollarCap:model.cap,
-    entry,stopMode:'price',stopInput:stop,targetMode:'none',
+    ...costs,account,instrument,side,riskFraction:model.fraction,dollarCap:model.cap,
+    entry,stopMode:'price',stopInput:stop,targetMode:'none',strictFloor:true,
   });
   // Do not overstate the reward for targets between the venue's allowed price levels.
   const tick=ok(target,0.000001)&&autoHyperliquid ? hyperliquidBTCTick(target) : undefined;
@@ -103,12 +118,16 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   }
   const shown=preview??result;
   const reward=rr?.status==='calculated'?rr.reward*point*shown.quantity-shown.roundTripCosts:NaN;
-  const margin=input.type==='perp'&&leverage!==undefined?shown.notionalUSD/leverage:undefined;
+  const margin=Number.isFinite(marginPerUnit) ? shown.notionalUSD/leverage+shown.quantity*feeCushion : undefined;
+  const marginBlocked = Number.isFinite(marginQuantityLimit) && result.orderMath &&
+    marginQuantityLimit < result.orderMath.minimumQuantity-math.step*1e-8
+    && math.minimumRisk<=model.cap+1e-9;
   const marginShort=Number.isFinite(margin)&&freeMargin!==undefined&&margin>freeMargin+1e-9;
   const overRisk=Boolean(preview&&preview.risk>model.cap*(1+1e-10));
-  const qtyOver=Boolean(preview&&account.maxQuantity!==undefined&&preview.quantity>account.maxQuantity+1e-10);
-  return {...out, side, result, autoHyperliquid, sizingInstrument:instrument, preview, reward, overRisk, qtyOver, checkIssue,
+  const qtyOver=Boolean(preview&&Number.isFinite(plannedCap)&&preview.quantity>plannedCap+1e-10);
+  return {...out, side, result, marginBlocked, marginCapped:Number.isFinite(marginQuantityLimit)&&Number.isFinite(result.quantity)&&result.orderMath.lossPerUnit*marginQuantityLimit<model.cap-1e-9, autoHyperliquid, sizingInstrument:instrument, preview, reward, overRisk, qtyOver, checkIssue,
     state:overRisk?'over-risk':marginShort?'margin-short':qtyOver?'blocked':preview?'planned':Number.isFinite(result.quantity)?'sized':'blocked',
+    issue:marginBlocked?'Available margin cannot cover the venue’s smallest order at this price.':undefined,
     targetIssue:rr?.status==='invalid'?rr.message:targetAtTick!==target&&Number.isFinite(targetAtTick)?'Reward uses the venue-aligned target of '+targetAtTick.toLocaleString('en-US')+'.':undefined, margin, marginShort,
     freeMargin:input.type==='perp'?freeMargin:undefined,
     balance:input.type==='personal'&&spot?available:undefined};

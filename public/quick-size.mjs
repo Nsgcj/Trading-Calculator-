@@ -74,7 +74,7 @@ export function buildQuickSizeGrid({
   if (scenarioRoom === null || (mode === 'capital' && !nonnegative(scenarioEquity))) return output;
 
   const referenceAccount = isHypothetical ? {
-    ...account, equity: scenarioEquity, floor: scenarioEquity - scenarioRoom, reserve: 0, verified: false,
+    ...account, equity: scenarioEquity, floor: scenarioEquity - scenarioRoom, reserve: 0, committedRisk: 0, verified: false,
   } : account;
   const isCapital = mode === 'capital';
   for (const percent of isCapital ? capitalPercents : drawdownPercents) {

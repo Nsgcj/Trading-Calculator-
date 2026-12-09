@@ -133,23 +133,27 @@
           <p id="flowInstrumentNotice" class="micro-note" role="status"></p>
           <button type="button" id="flowUseVestBTC" class="quick-copy" hidden>Use Vest BTC-PERP</button>
           <div class="flow-fields">
+            <div class="field"><label for="flowAccount">Saved account (optional)</label><select id="flowAccount"><option value="">Enter limits manually</option></select><small id="flowAccountStatus" role="status">Select an account to copy its current saved limits. Verify them on your venue.</small></div>
             <div class="field"><label for="flowType">Account type</label><select id="flowType"><option value="">Choose account type</option><option value="prop">Prop (futures / FX lots)</option><option value="perp">Perpetuals</option><option value="personal">Personally funded</option></select></div>
             <div class="field"><label for="flowEquity">Current equity (USD)</label><input data-number-paste id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
-            <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input data-number-paste id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">How much more you can lose before your account or personal limit.</small></div>
-            <div class="field"><label for="flowPct">Risk (% of equity)</label><input data-number-paste id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
+            <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input data-number-paste id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">For prop accounts, use current equity minus the live loss floor. For personal accounts, use the remaining loss allowance you set yourself. Do not enter the headline balance or payout goal.</small></div>
+            <div class="field"><label for="flowTier">Risk tier</label><select id="flowTier"><option value="custom">Custom / dollar cap only</option><option value="low">Low · 2%</option><option value="medium">Medium · 5%</option><option value="high">High · 15%</option></select></div>
+            <div class="field"><label for="flowPct">Custom cap (% of usable drawdown)</label><input data-number-paste id="flowPct" type="number" min="0" max="100" step="any" inputmode="decimal"></div>
             <div class="field"><label for="flowDollars">Risk cap (USD)</label><input data-number-paste id="flowDollars" type="number" min="0" step="any" inputmode="decimal"></div>
             <div class="field"><label for="flowGoal">Account profit goal (USD, optional)</label><input data-number-paste id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
           </div>
           <div class="flow-fields" id="flowStyleInputs">
-            <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used only to estimate required margin.</small></div>
+            <div class="field" id="flowLeverageField" hidden><label for="flowLeverage">Leverage (optional)</label><input id="flowLeverage" type="number" min="1" step="any" inputmode="decimal" placeholder="e.g. 5"><small>Used with available margin to estimate the largest size the account can carry.</small></div>
             <div class="field" id="flowFreeMarginField" hidden><label for="flowFreeMargin">Available margin on venue (USD equivalent, optional)</label><input data-number-paste id="flowFreeMargin" type="number" min="0" step="any" inputmode="decimal"><small>Use the venue’s available margin, not your allowed drawdown or account equity.</small></div>
             <div class="field" id="flowCashField" hidden><label for="flowCash">Buying power for shares / spot (optional)</label><input id="flowCash" type="number" min="0" step="any" inputmode="decimal"><small>Defaults to current equity for cash instruments. Derivative margin varies by venue.</small></div>
           </div>
           <p class="micro-note" id="flowStyleHelp"></p>
-          <p class="micro-note">Enter a percentage or a dollar cap. If you enter both, the lower amount applies, and sizing can never exceed remaining drawdown.</p>
-          <details class="flow-optional"><summary>Daily loss limit, size cap &amp; execution costs</summary>
+          <p class="micro-note">Tiers use usable drawdown after reserves and existing risk. Any smaller custom percentage, dollar cap, or remaining daily loss room still applies. Profit goals never increase order size.</p>
+          <details class="flow-optional"><summary>Account limits, open exposure &amp; execution costs</summary>
             <div class="flow-fields">
-              <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowReserve">Safety reserve (USD)</label><input id="flowReserve" type="number" min="0" step="any" inputmode="decimal"><small>Amount to leave unused above your loss floor.</small></div>
+              <div class="field"><label for="flowCommitted">Risk already committed (USD)</label><input id="flowCommitted" type="number" min="0" step="any" inputmode="decimal"><small>Include open positions and working adds; leave blank if already deducted from remaining drawdown.</small></div>
+              <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"><small>Use what remains after existing exposure, not the original daily limit.</small></div>
               <div class="field"><label for="flowCheckQty">Check a planned or filled size (optional, native quantity)</label><input id="flowCheckQty" type="number" min="0" step="any" inputmode="decimal"><small>Shows what this size would risk without treating it as approved.</small></div>
               <div class="field"><label for="flowMaxQty">Maximum quantity (native units)</label><input id="flowMaxQty" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowSlip">Slippage (ticks)</label><input id="flowSlip" type="number" min="0" step="any" inputmode="decimal"></div>

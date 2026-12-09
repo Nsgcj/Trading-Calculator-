@@ -1,11 +1,7 @@
-import { getHeadroom, resolveSizingSpec, sizePosition } from './engine.mjs';
+import { RISK_TIERS, getHeadroom, resolveSizingSpec, sizePosition } from './engine.mjs';
 import { decimal, decimalNumber, snap } from './decimal-grid.mjs';
 
-export const comparisonTiers = Object.freeze([
-  { key: 'low', label: 'Low', initial: 2 },
-  { key: 'medium', label: 'Medium', initial: 5 },
-  { key: 'high', label: 'High', initial: 15 },
-]);
+export const comparisonTiers = RISK_TIERS;
 
 const positive = value => Number.isFinite(value) && value > 0;
 

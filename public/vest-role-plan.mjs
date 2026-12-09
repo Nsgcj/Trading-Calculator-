@@ -42,21 +42,22 @@ export function evaluateVestRole(account, plan, riskFraction) {
   const equity = number(profile.equity);
   const floor = number(accountFloor);
   const reserve = optionalNumber(profile.reserve) ?? 0;
+  const committedRisk = optionalNumber(profile.committedRisk) ?? 0;
   const dailyRemaining = profile.noDailyLimit === true ? null : optionalNumber(profile.dailyRemaining);
   const fraction = number(riskFraction);
   const missingBalances = blank(profile.equity) || blank(accountFloor);
   if ((!blank(profile.equity) && !Number.isFinite(equity)) || (!blank(accountFloor) && !Number.isFinite(floor))) {
     errors.push('Enter finite account equity and failure floor values.');
   }
-  if (!nonnegative(reserve) || (dailyRemaining !== null && !nonnegative(dailyRemaining))) {
-    errors.push('Enter a nonnegative safety reserve and optional daily loss allowance.');
+  if (!nonnegative(reserve) || !nonnegative(committedRisk) || (dailyRemaining !== null && !nonnegative(dailyRemaining))) {
+    errors.push('Enter a nonnegative safety reserve, committed exposure and optional daily loss allowance.');
   }
   if (!Number.isFinite(fraction) || fraction <= 0 || fraction > 1) errors.push('Choose an account risk percentage greater than 0% and up to 100%.');
 
-  const inputs = { equity, floor, reserve, dailyRemaining };
+  const inputs = { equity, floor, reserve, committedRisk, dailyRemaining };
   const headroom = getHeadroom(inputs);
   const budget = getRiskBudget(inputs, fraction);
-  const protectedThreshold = floor + reserve;
+  const protectedThreshold = floor + reserve + committedRisk;
   const protectedFloor = nonnegative(reserve) && Number.isFinite(protectedThreshold) ? protectedThreshold : null;
   if (!missingBalances && !errors.length && (!headroom || protectedFloor === null)) {
     errors.push('These account values are outside the supported calculation range.');
@@ -65,7 +66,7 @@ export function evaluateVestRole(account, plan, riskFraction) {
   const budgetAfterPlanned = difference !== null && Math.abs(difference) <= roundoff(budget, plannedLoss) ? 0 : difference;
   const fitsBudget = budgetAfterPlanned === null ? null : budgetAfterPlanned >= 0;
   const reachesFloor = plannedLoss !== null && headroom?.raw > 0
-    && headroom.raw - plannedLoss <= roundoff(headroom.raw, plannedLoss);
+    && headroom.raw - committedRisk - plannedLoss <= roundoff(headroom.raw, plannedLoss);
   const needsSession = (role === 'scalp' || role === 'intraday') && !session;
   const needsOvernight = role === 'swing' && !overnightConfirmed;
 

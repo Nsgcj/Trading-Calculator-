@@ -28,6 +28,7 @@
 <summary id="riskOverrideTitle">Lower these limits (optional)</summary>
 <div class="guide-fields">
 <div class="guide-field"><label for="drawdownLimit">Drawdown to use per account (optional)</label><input id="drawdownLimit" type="number" min="0" step="any" inputmode="decimal"><small>This cannot raise an account’s available drawdown.</small></div>
+<div class="guide-field"><label for="setupRiskTier">Risk tier</label><select id="setupRiskTier"><option value="">Sheet / manual cap or three-attempt plan</option><option value="low">Low · 2%</option><option value="medium">Medium · 5%</option><option value="high">High · 15%</option></select><small>Uses the account’s usable drawdown. A smaller sheet or manual cap still wins.</small></div>
 <div class="guide-field"><label for="tradeRisk">Max loss for this trade per account ($)</label><input id="tradeRisk" type="number" min="0" step="any" inputmode="decimal"><small>Blank uses the imported cap, or leaves room for three losing ideas in manual mode.</small></div>
 </div>
 </details>
