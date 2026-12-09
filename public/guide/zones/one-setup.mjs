@@ -1,4 +1,4 @@
-import {DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
+import {RISK_TIERS,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
 import {mergeVestAccounts,readVestRoster} from '../../vest-accounts.mjs';
 import {getContestInstrumentLimit,PHIDIAS_ADVENT_2026} from '../../contests.mjs';
 
@@ -27,15 +27,17 @@ export function bufferedStop(side,invalidation,tick,ticks){
  return pos(result)?result:null;
 }
 
-export function planAccount({account,instrument,entry,anchor,invalidation,zones=[],firstPullback={},attempts=3,drawdownLimit,tradeRisk,buffer=2,wick,now,compatible=true}){
+export function planAccount({account,instrument,entry,anchor,invalidation,zones=[],firstPullback={},attempts=3,drawdownLimit,tradeRisk,riskTier,buffer=2,wick,now,compatible=true}){
  const anchored=anchor!==undefined,e=num(anchored?anchor:entry),inv=num(invalidation),n=num(attempts),t=num(buffer);
  const userDraw=num(drawdownLimit), userRisk=num(tradeRisk);
  const manualDraw=String(drawdownLimit??'').trim()!=='',manualRisk=String(tradeRisk??'').trim()!=='';
  const draw=getHeadroom(account), savedBudget=getRiskBudget(account,1);
  const effective=Number.isFinite(savedBudget)?Math.min(savedBudget,manualDraw?userDraw:savedBudget):null;
+ const tier=RISK_TIERS.find(item=>item.key===riskTier);
+ const tierBudget=tier&&Number.isFinite(effective) ? getRiskBudget(account,tier.initial/100,manualDraw?userDraw:undefined) : null;
  const cap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
-  ?manualRisk?(Number.isFinite(userRisk)&&userRisk>=0?cents(Math.min(effective,userRisk)):null)
-   :Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null:null;
+  ?manualRisk?(Number.isFinite(userRisk)&&userRisk>=0?cents(Math.min(effective,userRisk,tierBudget??Infinity)):null)
+   :tierBudget!==null?cents(tierBudget):Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null:null;
  const count=zones.length+(anchored?0:1);
  const base={drawdown:draw?.raw??null,available:effective,cap,perZone:cap===null||!count?null:cents(cap/count),count};
  if(!draw)return {...base,next:'Set remaining drawdown for this account.'};

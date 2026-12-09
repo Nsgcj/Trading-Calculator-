@@ -65,3 +65,13 @@ test('manual dollar risk can tighten but cannot exceed intersecting account limi
  assert.equal(planAccount({...args,tradeRisk:0}).cap,0);
  assert.equal(planAccount({...args,tradeRisk:''}).cap,3.33);
 });
+
+test('setup tiers can only lower the shared cap, not move the stop',()=>{
+ const acct={...vest,equity:1000,floor:940,reserve:10,committedRisk:10,dailyRemaining:5};
+ const inputs={...setup,account:acct,instrument:es};
+ assert.equal(planAccount({...inputs,riskTier:'medium'}).cap,2);
+ assert.equal(planAccount({...inputs,riskTier:'high'}).cap,5);
+ const capped=planAccount({...inputs,riskTier:'medium',tradeRisk:1});
+ assert.equal(capped.cap,1);
+ assert.equal(capped.stop,planAccount({...inputs,riskTier:'high'}).stop);
+});

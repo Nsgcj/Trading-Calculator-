@@ -3,10 +3,16 @@ import { DEFAULT_CONTEST_ACCOUNT, PHIDIAS_ADVENT_2026, getContestInstrumentLimit
 
 import { add, affordableQuantity, compare, decimal, decimalNumber, multiply, negate, snap } from './decimal-grid.mjs';
 
+export const RISK_TIERS = Object.freeze([
+  Object.freeze({ key:'low', label:'Low', initial:2 }),
+  Object.freeze({ key:'medium', label:'Medium', initial:5 }),
+  Object.freeze({ key:'high', label:'High', initial:15 }),
+]);
+
 export const MODES = Object.freeze({
-  safe: { label: 'Very Safe', fraction: 0.02, explanation: '2% of usable drawdown' },
-  normal: { label: 'Normal', fraction: 0.05, explanation: '5% of usable drawdown' },
-  lotteryLow: { label: 'Risk the Biscuit · Level 1', level: 1, fraction: 0.15, explanation: '15% of usable drawdown' },
+  safe: { label: 'Very Safe', fraction: RISK_TIERS[0].initial / 100, explanation: '2% of usable drawdown' },
+  normal: { label: 'Normal', fraction: RISK_TIERS[1].initial / 100, explanation: '5% of usable drawdown' },
+  lotteryLow: { label: 'Risk the Biscuit · Level 1', level: 1, fraction: RISK_TIERS[2].initial / 100, explanation: '15% of usable drawdown' },
   lotteryMid: { label: 'Risk the Biscuit · Level 2', level: 2, fraction: 0.30, explanation: '30% of usable drawdown' },
   lottery: { label: 'Risk the Biscuit · Level 3', level: 3, fraction: 0.60, explanation: '60% of usable drawdown' },
 });
@@ -273,15 +279,16 @@ export function getHeadroom(account) {
   const accountFloor = getAccountFloor(account);
   if ([account.equity,accountFloor].some(value=>value==null || (typeof value==='string' && !value.trim()))) return null;
   const equity = numeric(account.equity), floor = numeric(accountFloor), reserve = numeric(account.reserve ?? 0);
-  if (!Number.isFinite(equity) || !Number.isFinite(floor) || !finiteNonnegative(reserve)) return null;
+  const committed = numeric(account.committedRisk ?? 0);
+  if (!Number.isFinite(equity) || !Number.isFinite(floor) || !finiteNonnegative(reserve) || !finiteNonnegative(committed)) return null;
   const rawDecimal = add(decimal(equity), negate(decimal(floor)));
   const raw = decimalNumber(rawDecimal);
   if (!Number.isFinite(raw)) return null;
-  return {raw, usable: Math.max(0, decimalNumber(add(rawDecimal, negate(decimal(reserve)))))};
+  return {raw, usable: Math.max(0, decimalNumber(add(add(rawDecimal, negate(decimal(reserve))), negate(decimal(committed)))))};
 }
 export function getRiskBudget(account, riskFraction, usableDrawdownLimit) {
   const h = getHeadroom(account);
-  if (!h || !finitePositive(riskFraction) || riskFraction > 1) return null;
+  if (!h || !finiteNonnegative(riskFraction) || riskFraction > 1) return null;
   if (usableDrawdownLimit !== undefined && !finiteNonnegative(usableDrawdownLimit)) return null;
   let budget = decimalNumber(multiply(decimal(Math.min(h.usable, usableDrawdownLimit ?? h.usable)), decimal(riskFraction)));
   if (!account.noDailyLimit && account.dailyRemaining !== null && account.dailyRemaining !== '' && account.dailyRemaining !== undefined) {
@@ -349,7 +356,7 @@ export function sizePosition(p) {
   }
   if (!h) errors.push('Enter valid account equity, failure floor and safety reserve.');
   else if (h.raw <= 0) errors.push('Account equity is at/below the failure floor. No trade.');
-  else if (h.usable <= 0) errors.push('No usable drawdown remains after the safety reserve.');
+  else if (h.usable <= 0) errors.push('No usable drawdown remains after the safety reserve and existing risk.');
   if (dollarCap !== undefined && !finitePositive(dollarCap)) errors.push('Enter a positive dollar risk amount.');
   else if (budget === null) errors.push('Risk fraction or daily-loss allowance is invalid.');
   else if (budget <= 0) errors.push('Risk allowance is zero. No trade.');
@@ -469,8 +476,8 @@ export function sizePosition(p) {
   const qtyRisk=budgetStop?plannedQuantity:decimalNumber(affordableQuantity(budgetGrid,lossGrid,stepGrid));
   let qty=budgetStop || maxQ===null?qtyRisk:Math.min(qtyRisk,decimalNumber(snap(decimal(maxQ),stepGrid,'down')));
   if (!finiteNonnegative(qty)) return blocked('Quantity is outside the supported range.');
-  const reachesFloor=(contest || distanceOnly) && compare(multiply(decimal(qty),lossGrid),decimal(h.raw))>=0;
-  const floorName=contest?'contest’s fixed $0 floor':'account floor';
+  const reachesFloor=(contest || distanceOnly || p.strictFloor===true) && compare(multiply(decimal(qty),lossGrid),decimal(p.strictFloor===true?h.usable:h.raw))>=0;
+  const floorName=contest?'contest’s fixed $0 floor':p.strictFloor===true?'protected account limit':'account floor';
   if (reachesFloor && budgetStop) {
     return {...blocked('The modeled stop would reach the contest’s fixed $0 floor.'),...suggestedLevels};
   }

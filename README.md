@@ -40,6 +40,12 @@ Conservative slippage stress is shown separately. Models may miss gaps, stop rej
 5. Review the applied tick and order rules. Use the account’s quote currency conversion, fees and spread for any values the public contract feed does not supply.
 6. Review modeled native order size, dollar loss, expected reward, stress slippage and post-stop buffer. Only select trade if platform rules, margin and live risk gates also allow it. App is not an execution signal.
 
+### Account-first position size
+
+On the home **Dollar Risk & Size** card, load a saved account snapshot or enter current limits manually. Low, Medium and High use 2%, 5% and 15% of remaining drawdown after the selected reserve and risk already committed. Remaining daily loss room is entered net of existing exposure; the lower of the tier, any custom percentage or dollar cap, and that daily room controls the setup. A profit goal only feeds projections. A personal account needs an explicit remaining loss allowance, not an assumed percentage of its balance. Vest sizes in the exact product’s native fractional increment; futures size in whole contracts. An exposed minimum order is a diagnostic, not an allowed size. When available margin and leverage are entered for a perpetual, the estimate rounds the smaller of the risk- and margin-limited quantities down; it includes the entered fee cushion but is not a broker margin or liquidation check.
+
+Compound risk comparison uses the same Low/Medium/High defaults. Saved Compound sheets are planning snapshots; importing one cannot replace a smaller existing dollar cap. The Zone Planner can apply the same tier as an additional ceiling on manual or Compound-provided limits while preserving the common structural stop. Quick Size equity comparisons and Compound checkpoint scenarios remain illustrations, not account changes. ATR and bare price risk/reward do not size orders.
+
 ### Quick Size
 
 Open **Quick Size** at the top of the Risk Calculator. Choose an account, instrument and risk mode, then read the row for the current account at your stop distance. The stop columns accept points, ticks, or pips when a pip size is available. An entry price is only required when the instrument has a minimum order value. Select any cell to see its modeled loss, costs, and limits.

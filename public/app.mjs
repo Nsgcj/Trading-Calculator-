@@ -674,3 +674,10 @@ const quickSize=createQuickSize({
  selectMode:setMode,
 });
 init();
+
+window.addEventListener('riskdesk:request-account-limits',()=>window.dispatchEvent(new CustomEvent('riskdesk:account-limits',{
+ detail:state.accounts.filter(account=>Number(account.equity)>0 && getHeadroom(account) && !account.contestId && account.stage!=='contest')
+  .map(account=>({id:account.id,name:account.name,stage:account.stage,platform:account.platform,
+   equity:Number(account.equity),room:getHeadroom(account).raw,reserve:account.reserve,committed:account.committedRisk,
+   daily:account.noDailyLimit ? null:account.dailyRemaining,maxQuantity:account.maxQuantity}))
+})));

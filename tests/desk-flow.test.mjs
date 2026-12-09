@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {allocation, compareNativeRisk, planSize, sheetChoices} from '../public/desk-flow-model.mjs';
 import {DEFAULT_INSTRUMENTS} from '../public/engine.mjs';
 
-const base={type:'prop',equity:10000,room:100,percent:0.5,dollars:25,goal:400};
+const base={type:'prop',equity:10000,room:100,percent:50,dollars:25,goal:400};
 const levels={entry:7400,stop:7395,target:7410};
 const mes=DEFAULT_INSTRUMENTS.find(spec=>spec.id==='f-mes');
-test('universal sizing caps dollars by equity percentage, drawdown and daily room',()=>{
+test('universal sizing caps dollars by usable drawdown percentage, drawdown and daily room',()=>{
  assert.equal(allocation(base).cap,25);
  assert.equal(allocation({...base,dollars:60}).cap,50);
- assert.equal(allocation({...base,room:15}).cap,15);
+ assert.equal(allocation({...base,room:15}).cap,7.5);
  assert.equal(allocation({...base,daily:10}).cap,10);
  assert.equal(allocation({...base,type:'perp',percent:undefined}).cap,25);
  assert.equal(allocation({...base,type:'personal',dollars:undefined}).cap,50);
@@ -121,10 +121,14 @@ test('BTC stop risk is independent of leverage and available margin',()=>{
  assert.equal(noMargin.marginShort,false);
  assert.equal(noMargin.freeMargin,undefined);
  const short=planSize({...input,freeMargin:20},levels,btc);
- assert.equal(short.marginShort,true);
- assert.equal(short.state,'margin-short');
- assert.equal(short.result.quantity,.005);
- assert.equal(short.result.risk,2.5);
+ assert.equal(short.marginShort,false);
+ assert.equal(short.state,'sized');
+ assert.equal(short.marginCapped,true);
+ assert.equal(short.result.quantity,.0022);
+ assert.equal(short.result.risk,1.1);
+ const minimumBlocked=planSize({...input,freeMargin:.30},levels,btc);
+ assert.equal(minimumBlocked.marginBlocked,true);
+ assert.match(minimumBlocked.issue,/margin.*smallest order/i);
 });
 test('planned and venue-minimum quantities are labeled without becoming eligible',()=>{
  const btc={...DEFAULT_INSTRUMENTS.find(s=>s.id==='vest-btc'),minNotionalQuote:100};
@@ -183,4 +187,40 @@ test('Hyperliquid BTC uses venue rules in the position ticket without manual spe
  assert.match(planSize(fields,{...prices,target:84849.9},btc).targetIssue,/84,849/);
  assert.equal(planSize({...fields,checkQty:0.00325},prices,btc).overRisk,true);
  assert.equal(planSize(fields,prices,DEFAULT_INSTRUMENTS.find(spec=>spec.id==='hyperliquid-eth')).state,'spec');
+});
+
+test('account-first tiers use usable drawdown, then enforce tighter limits regardless of goal or headline equity',()=>{
+ const inputs={type:'prop',equity:50000,room:1000,tier:'medium'};
+ assert.equal(allocation(inputs).cap,50);
+ assert.equal(allocation({...inputs,equity:10000,goal:10000}).cap,50);
+ assert.equal(allocation({...inputs,tier:'high'}).cap,150);
+ assert.equal(allocation({...inputs,tier:'low'}).cap,20);
+ assert.equal(allocation({...inputs,reserve:100,committedRisk:200}).cap,35);
+ assert.equal(allocation({...inputs,percent:3}).cap,30);
+ assert.equal(allocation({...inputs,percent:60,dollars:25}).cap,25);
+ assert.equal(allocation({...inputs,daily:7}).cap,7);
+ assert.equal(allocation({...inputs,committedRisk:1001}).cap,0);
+});
+test('Vest and futures use their own increments under separate account limits',()=>{
+ const nq=DEFAULT_INSTRUMENTS.find(i=>i.id==='f-mnq');
+ const vest=DEFAULT_INSTRUMENTS.find(i=>i.id==='vest-nq');
+ const prop={type:'prop',equity:50000,room:1000,tier:'medium'};
+ const propLevels={entry:26000,stop:25964};
+ const perp={type:'perp',equity:1000,room:60,tier:'high'};
+ const perpLevels={entry:25998,stop:25962};
+ assert.equal(planSize(prop,propLevels,nq,{feePerUnit:2}).result.quantity,undefined);
+ assert.equal(planSize({...prop,tier:'high'},propLevels,nq,{feePerUnit:2}).result.quantity,2);
+ const fractional=planSize(perp,perpLevels,vest);
+ assert.ok(fractional.result.quantity>0 && fractional.result.quantity<1);
+ assert.ok(fractional.result.risk<=9);
+ assert.equal(planSize(perp,perpLevels,nq).state,'instrument');
+});
+
+test('a malformed projection goal does not block sizing, and consumed account limits cannot be reused',()=>{
+ const acct={type:'prop',equity:1000,room:60,tier:'high',daily:6,reserve:10,committedRisk:20};
+ assert.equal(allocation(acct).cap,4.5);
+ assert.equal(allocation({...acct,daily:3}).cap,3);
+ assert.equal(allocation({...acct,goal:-100}).cap,4.5);
+ assert.match(planSize({...acct,daily:0},levels,mes).issue,/no trade/i);
+ assert.equal(planSize({type:'prop',equity:1000,room:50,committedRisk:25,percent:100},levels,mes).result.quantity,undefined);
 });
