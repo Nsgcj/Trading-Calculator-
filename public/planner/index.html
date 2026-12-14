@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="./planner.css">
   <script type="module" src="./planner.mjs"></script>
+<script type="module" src="../volatility-context-app.mjs"></script>
 </head>
 <body>
   <div class="shell">
@@ -124,6 +125,7 @@
           <nav aria-label="Playbooks in this category" class="playbook-index" id="playbook-index"></nav>
           <div id="playbook-reader"></div>
         </div>
+        <details class="panel" data-volatility-view="playbook" id="asset-volatility"></details>
       </section>
 
       <section id="rotation-references" class="planner-references" aria-label="Trading playbook reference">
