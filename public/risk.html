@@ -34,7 +34,7 @@
         <h1>Risk &amp; Position Size</h1>
         <p>Pick the trade you’re planning, check the reward, then decide how much to risk.</p>
         <nav class="daily-tools" aria-label="Daily Risk Desk tools"><a href="#trade-planner">Trade Planner</a><a href="#universal-size">Position Size</a><a href="./guide/review/">Trade Reviewer</a></nav>
-        <nav class="flow-shortcuts" aria-label="Other Risk Desk tools"><a href="#risk-reward">Risk/Reward</a><a href="#atr-targets">ATR Targets</a><a href="./planner/compound/#compoundOdds">30/60/90 Compound</a></nav>
+        <nav class="flow-shortcuts" aria-label="Other Risk Desk tools"><a href="#risk-reward">Risk/Reward + ATR targets</a><a href="./planner/compound/#compoundOdds">30/60/90 Compound</a></nav>
       </header>
       <section class="panel desk-step" id="trade-planner" aria-labelledby="flowPlanTitle">
         <div class="section-kicker">STEP 1</div>
@@ -66,17 +66,17 @@
         <h2 id="flowRiskTitle">Risk allocation &amp; position size</h2>
         <p class="flow-note">Loss at the stop is your dollar risk. Available drawdown is the account’s room, not the amount to risk on one trade.</p>
       <details id="risk-reward" class="panel quick-size" open>
-        <summary class="quick-heading"><h3>Trade prices &amp; Risk/Reward</h3></summary>
+        <summary class="quick-heading"><h3>Trade Prices, Risk/Reward &amp; ATR Targets</h3></summary>
         <div class="quick-content">
           <form id="rrForm" autocomplete="off">
             <div class="rr-fields">
               <div class="field"><label for="rrEntry">Entry price</label><input data-number-paste id="rrEntry" type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
               <div class="field"><label for="rrStop">Stop price</label><input data-number-paste id="rrStop" type="number" step="any" inputmode="decimal" placeholder="e.g. 7395" /></div>
-              <div class="field"><label for="rrTarget">Target price <small>(for R/R)</small></label><input data-number-paste id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
+              <div class="field"><label for="rrTarget">Target price <small>(optional for R/R)</small></label><input data-number-paste id="rrTarget" type="number" step="any" inputmode="decimal" placeholder="e.g. 7410" /></div>
               <div class="field"><label for="rrSide">Direction</label><select id="rrSide"><option value="auto">Auto</option><option value="long">Long</option><option value="short">Short</option></select></div>
             </div>
             <div aria-live="polite">
-              <p id="rrStatus" class="quick-status">Enter entry, stop, and target prices.</p>
+              <p id="rrStatus" class="quick-status">Enter entry and stop once. Then enter ATRs below to project targets.</p>
               <dl id="rrResult" class="rr-result" hidden>
                 <div><dt>Risk</dt><dd class="numeric-copy-result"><span id="rrRisk"></span><button type="button" class="numeric-action" data-number-copy="rrRisk" aria-label="Copy risk distance" hidden>Copy</button></dd></div>
                 <div><dt>Potential reward</dt><dd class="numeric-copy-result"><span id="rrReward"></span><button type="button" class="numeric-action" data-number-copy="rrReward" aria-label="Copy reward distance" hidden>Copy</button></dd></div>
@@ -84,43 +84,38 @@
               </dl>
             </div>
             <p class="quick-help">Distances are in price units, not account dollars. A ratio of 1 : 2 (2R) means twice the potential reward as risk, before fees and slippage.</p>
-            <button id="flowUseLevels" type="button" class="quick-copy">Continue to dollar risk</button>
             <button id="rrClear" type="button" class="quick-copy">Clear prices</button>
           </form>
         </div>
-      </details>
-
-      <details id="atr-targets" class="panel quick-size">
-        <summary class="quick-heading"><h3>ATR Targets from a Held Level</h3></summary>
-        <div class="quick-content">
-          <p class="quick-help" id="atrTargetsHelp">Use one price level that broke and held on the retest. Enter raw ATR(14) readings in price units for the same asset, from closed 15m, 1H and 4H candles. Not ATR%, dollars at risk, or ticks.</p>
+        <div id="atr-targets" class="quick-content atr-linked">
+          <h4>Three ATR take-profit levels</h4>
+          <p class="quick-help" id="atrTargetsHelp">Reuse the entry and stop above. Enter raw ATR(14) from the same asset’s last closed 15m, 1H and 4H candles, in price units.</p>
           <form id="atrTargetsForm" autocomplete="off" aria-describedby="atrTargetsHelp">
-            <div class="atr-target-basis">
-              <div class="field"><label for="atrAnchor">Broken &amp; held level</label><input id="atrAnchor" data-number-paste type="number" step="any" inputmode="decimal" placeholder="e.g. 7400" /></div>
-              <div class="field"><label for="atrDirection">Direction</label><select id="atrDirection"><option value="">Choose direction</option><option value="long">Long: add ATR</option><option value="short">Short: subtract ATR</option></select></div>
+            <p id="atrLinkedBasis" class="quick-status"></p>
+            <div class="atr-target-results">
+              <div class="atr-target-result field"><label for="atrValue-15m">15m ATR(14)</label><input id="atrValue-15m" data-number-paste type="number" step="any" inputmode="decimal" /><p>TP1 · 1× 15m ATR <output id="atrOutput-15m" for="atrValue-15m rrEntry rrStop rrSide atrAnchor atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-15m" aria-label="Copy 15m target price" disabled>Copy</button></p><p id="atrRR-15m" class="quick-help"></p><button type="button" class="numeric-action" data-use-atr="15m" disabled>Use TP1 for R/R</button>
+                <p class="atr-fib-row" hidden>Fib ratio <output id="atrFib-15m" for="atrValue-15m rrEntry rrStop rrSide atrAnchor atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-15m" aria-label="Copy 15m Fib ratio" disabled>Copy</button></p>
+              </div>
+              <div class="atr-target-result field"><label for="atrValue-1h">1H ATR(14)</label><input id="atrValue-1h" data-number-paste type="number" step="any" inputmode="decimal" /><p>TP2 · 1× 1H ATR <output id="atrOutput-1h" for="atrValue-1h rrEntry rrStop rrSide atrAnchor atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-1h" aria-label="Copy 1H target price" disabled>Copy</button></p><p id="atrRR-1h" class="quick-help"></p><button type="button" class="numeric-action" data-use-atr="1h" disabled>Use TP2 for R/R</button>
+                <p class="atr-fib-row" hidden>Fib ratio <output id="atrFib-1h" for="atrValue-1h rrEntry rrStop rrSide atrAnchor atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-1h" aria-label="Copy 1H Fib ratio" disabled>Copy</button></p>
+              </div>
+              <div class="atr-target-result field"><label for="atrValue-4h">4H ATR(14)</label><input id="atrValue-4h" data-number-paste type="number" step="any" inputmode="decimal" /><p>TP3 · 1× 4H ATR <output id="atrOutput-4h" for="atrValue-4h rrEntry rrStop rrSide atrAnchor atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-4h" aria-label="Copy 4H target price" disabled>Copy</button></p><p id="atrRR-4h" class="quick-help"></p><button type="button" class="numeric-action" data-use-atr="4h" disabled>Use TP3 for R/R</button>
+                <p class="atr-fib-row" hidden>Fib ratio <output id="atrFib-4h" for="atrValue-4h rrEntry rrStop rrSide atrAnchor atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-4h" aria-label="Copy 4H Fib ratio" disabled>Copy</button></p>
+              </div>
             </div>
-            <fieldset class="atr-fib-options">
-              <legend>TradingView Fib ratios (optional)</legend>
-              <p class="quick-help">Use the same opening range: set Fib 0 at the low and 1 at the high. Turn off log-based Fib levels.</p>
+            <p id="atrTargetsStatus" class="quick-status" role="status">Enter your trade prices and ATR readings.</p>
+            <details class="atr-fib-options">
+              <summary>Optional: held level, tick size and TradingView Fib</summary>
+              <p class="quick-help">Leave the held level blank to use your entry. For Fib ratios, use the opening-range edge as the held level and supply the other edge. Use linear Fib levels, 0 at the low and 1 at the high.</p>
               <div class="atr-target-basis">
+                <div class="field"><label for="atrAnchor">Use a different held level</label><input id="atrAnchor" data-number-paste type="number" step="any" inputmode="decimal" /></div>
                 <div class="field"><label for="atrOpposite" id="atrOppositeLabel">Other opening-range edge</label><input id="atrOpposite" data-number-paste type="number" step="any" inputmode="decimal" /></div>
-                <div class="field"><label for="atrTick">Chart tick size (optional)</label><input id="atrTick" data-number-paste type="number" step="any" inputmode="decimal" placeholder="e.g. 0.10 for COMEX gold" /></div>
+                <div class="field"><label for="atrTick">Chart tick size</label><input id="atrTick" data-number-paste type="number" step="any" inputmode="decimal" /></div>
               </div>
               <p id="atrFibStatus" class="quick-help"></p>
-            </fieldset>
-            <div class="atr-target-results">
-              <div class="atr-target-result field"><label for="atrValue-15m">15m ATR(14)</label><input id="atrValue-15m" data-number-paste type="number" step="any" inputmode="decimal" /><p>15m 1× ATR target <output id="atrOutput-15m" for="atrValue-15m atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-15m" aria-label="Copy 15m target price" disabled>Copy</button></p>
-                <p>Fib ratio <output id="atrFib-15m" for="atrValue-15m atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-15m" aria-label="Copy 15m Fib ratio" disabled>Copy</button></p>
-              </div>
-              <div class="atr-target-result field"><label for="atrValue-1h">1H ATR(14)</label><input id="atrValue-1h" data-number-paste type="number" step="any" inputmode="decimal" /><p>1H 1× ATR target <output id="atrOutput-1h" for="atrValue-1h atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-1h" aria-label="Copy 1H target price" disabled>Copy</button></p>
-                <p>Fib ratio <output id="atrFib-1h" for="atrValue-1h atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-1h" aria-label="Copy 1H Fib ratio" disabled>Copy</button></p>
-              </div>
-              <div class="atr-target-result field"><label for="atrValue-4h">4H ATR(14)</label><input id="atrValue-4h" data-number-paste type="number" step="any" inputmode="decimal" /><p>4H 1× ATR target <output id="atrOutput-4h" for="atrValue-4h atrAnchor atrDirection atrTick">Enter ATR</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrOutput-4h" aria-label="Copy 4H target price" disabled>Copy</button></p>
-                <p>Fib ratio <output id="atrFib-4h" for="atrValue-4h atrAnchor atrDirection atrOpposite atrTick">—</output><button type="button" class="numeric-action" data-number-copy-managed data-number-copy="atrFib-4h" aria-label="Copy 4H Fib ratio" disabled>Copy</button></p>
-              </div>
-            </div>
-            <p id="atrTargetsStatus" class="quick-status" role="status">Enter the held level and choose long or short.</p>
-            <p class="quick-help">Target = held level ± 1× that timeframe’s ATR. Prices are unrounded unless you enter a chart tick size. These are chart guides only. This tool doesn’t confirm the retest or change your trade plan, stop, risk or size.</p>
+            </details>
+            <p class="quick-help">Targets are chart estimates. Reward multiples are before fees and slippage. Stop and size rules stay unchanged.</p>
+            <button id="flowUseLevels" type="button" class="quick-copy">Continue to dollar risk</button>
             <button id="atrClear" type="button" class="quick-copy">Clear ATR targets</button>
           </form>
         </div>

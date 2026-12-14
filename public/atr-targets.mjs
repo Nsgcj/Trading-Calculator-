@@ -35,3 +35,27 @@ export function roundAtrChartPrice(price, tick) {
   if (!Number.isSafeInteger(ticks)) return null;
   return Number((ticks * tick).toPrecision(15));
 }
+
+// The protective stop fixes trade direction in Auto. An explicit side must agree.
+export function atrTradeDirection({entry, stop, side='auto'}={}) {
+  if (![entry,stop].every(Number.isFinite)||entry===stop||!Number.isFinite(entry-stop))return null;
+  const inferred=stop<entry?'long':'short';
+  return side==='auto'||side===inferred?inferred:null;
+}
+export function atrTradeTargets({entry,stop,side='auto',heldLevel,tick,atr}={}){
+ const direction=atrTradeDirection({entry,stop,side});
+ const anchor=heldLevel===undefined?entry:heldLevel;
+ const result=calculateAtrTargets({anchor,direction,atr});
+ const tickInvalid=tick!==undefined&&!(Number.isFinite(tick)&&tick>0);
+ const targets=result.targets.map(row=>{
+  if(row.status!=='calculated')return row;
+  if(tickInvalid)return {...row,target:null,status:'invalid-tick'};
+  const target=tick===undefined?row.target:roundAtrChartPrice(row.target,tick);
+  const followsTrade=Number.isFinite(target)&&(direction==='long'?target>anchor&&target>entry:target<anchor&&target<entry);
+  if(!followsTrade)return {...row,target:null,status:'not-profitable-side'};
+  const rMultiple=Math.abs(target-entry)/Math.abs(entry-stop);
+  return Number.isFinite(rMultiple)&&rMultiple>0?{...row,target,rMultiple}:{...row,target:null,status:'out-of-range'};
+ });
+ const ready=targets.filter(row=>row.status==='calculated');
+ return {...result,targets,anchor,direction,tickInvalid,outOfOrder:ready.some((row,i)=>i>0&&row.rMultiple<=ready[i-1].rMultiple)};
+}
