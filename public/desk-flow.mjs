@@ -1,3 +1,4 @@
+import { renderGoalRoadmap } from './goal-roadmap-view.mjs';
 import { getSchedule, SESSION_DEFINITIONS } from './schedule.mjs';
 import { autoSession, deviceTimeZone, localSessionTime } from './auto-session.mjs';
 import { cmClockReference } from './cm-clock-reference.mjs';
@@ -71,9 +72,9 @@ $('flowUseVestBTC').addEventListener('click',()=>selectSizingInstrument('vest-bt
 let instrument, pending = false, choices = [], compoundSnapshot;
 $('flowSendCompound').addEventListener('click',()=>{
   if (!compoundSnapshot) return;
-  try {sessionStorage.setItem(positionCompoundKey,JSON.stringify(compoundSnapshot));}
+  try {sessionStorage.setItem(positionCompoundKey,JSON.stringify({...compoundSnapshot,createdAt:Date.now()}));}
   catch {$('flowCompoundNotice').textContent='Could not share this plan in this browser. Open Compound and enter your numbers there.';return;}
-  window.location.assign('./planner/compound/?from=position');
+  window.location.assign('./planner/compound/?from=position#ticketRoadmap');
 });
 const currentInstrument = () => instrument?.id === instrumentChoice.value ? instrument : DEFAULT_INSTRUMENTS.find(value=>value.id===instrumentChoice.value);
 
@@ -168,9 +169,15 @@ function renderSize() {
   if (sized && report.qtyOver && (report.overRisk||report.marginShort)) $('flowSizeStatus').textContent += ' Also exceeds the account quantity limit.';
   if (sized && result.roundTripCosts===0) $('flowSizeStatus').textContent+=' No execution costs included.';
   const minimum=report.result?.orderMath?.minimumRisk??result?.minimumUnitRisk;
-  compoundSnapshot = Number.isFinite(report.result?.quantity)&&report.state==='sized'&&!pending ? positionCompoundAccount({
-    createdAt:Date.now(),equity:fields.equity,room:report.usable,risk:report.cap,goal:report.goal,minimum
+  const usableTicket = sized && !pending && !report.overRisk && !report.marginShort && !report.qtyOver && !report.checkIssue
+    && (report.state==='sized'||report.state==='planned') && result.risk<=report.cap+1e-7;
+  const costsIncluded=usableTicket&&result.roundTripCosts>0;
+  const ticket=usableTicket?{type:fields.type,instrument:String(instrument.symbol).slice(0,90),tier:fields.tier,
+    loss:result.risk,reward:Number.isFinite(report.reward)?report.reward:null,costsIncluded}:null;
+  compoundSnapshot = ticket ? positionCompoundAccount({
+    createdAt:Date.now(),equity:fields.equity,room:report.usable,risk:report.cap,goal:report.goal,minimum,ticket
   }) : null;
+  renderGoalRoadmap($('flowGoalRoadmap'),{goal:report.goal,reward:ticket?.reward,loss:ticket?.loss,room:report.usable},{costsIncluded});
   $('flowSendCompound').disabled=!compoundSnapshot;
   if (!pending && !sized && Number.isFinite(minimum)) $('flowSizeStatus').textContent += ' Minimum order risk at this stop: '+money(minimum)+'.';
   const warning=report.result?.warnings?.find(message=>/specification NOT verified/.test(message)) || (report.preview&&!instrument?.verified?'Venue specification is not verified. Check the order increment and point value.':'');
@@ -197,7 +204,7 @@ function renderSize() {
     targetDistance:Number.isFinite(levels.entry)&&Number.isFinite(levels.target)&&!report.targetIssue ? Math.abs(levels.target-levels.entry) : undefined,
   }}));
   renderComparison(fields,(instrument?.symbol?instrument.symbol+' · ':'')+$('flowSizeOut').textContent);
-  $('flowGoalStatus').textContent=report.goalIssue ? 'Enter a nonnegative goal for projections. It does not affect position size.' : Number.isFinite(report.goal) ? 'Account profit goal: '+money(report.goal)+'. This does not increase the trade risk cap.' : '';
+  $('flowGoalStatus').textContent=report.goalIssue ? 'Enter a nonnegative goal for projections. It does not affect position size.' : '';
 }
 
 function planDetails(reset = false) {

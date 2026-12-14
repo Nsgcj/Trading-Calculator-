@@ -1,3 +1,4 @@
+import { renderGoalRoadmap } from '../../goal-roadmap-view.mjs';
 import { enhanceNumericInputs } from '../../numeric-clipboard.mjs';
 import { compoundHorizonDays, modelCompoundOdds, profitNeeded } from '../../compound-odds.mjs';
 import { batchFamily, indexCompoundBatches } from '../../compound-batches.mjs';
@@ -421,6 +422,11 @@ function loadSheet() {
   const { aliases } = indexCompoundBatches(library.sheets);
   if (aliases.has(library.active)) library.active = aliases.get(library.active);
   const draft = activeSheet();
+  const position=draft.positionTicket ? positionCompoundAccount(draft.positionTicket) : null;
+  renderGoalRoadmap(field('ticketRoadmap'), position ?
+    {goal:position.goal,reward:position.ticket?.reward,loss:position.ticket?.loss,room:position.room} : {},{costsIncluded:position?.ticket?.costsIncluded});
+  const existingReward=draft.ticketAssumption??'';
+  field('oddsReward').value=existingReward;
   sheetName.value = draft.name;
   for (const id of settingsFields) {
     const value = draft.values?.[id];
@@ -670,7 +676,13 @@ function drawHorizonCheckpoints(report) {
   compare.classList.add('compound-horizon-matrix');
   outlet.append(compare);
 }
-field('oddsForm').addEventListener('input', ()=>resetOdds('Run the comparison to apply your new assumptions.'));
+field('oddsForm').addEventListener('input', (event)=>{
+  if(event.target===field('oddsReward')&&activeSheet().positionTicket){
+    activeSheet().ticketAssumption=field('oddsReward').value;
+    saveLibrary();
+  }
+  resetOdds('Run the comparison to apply your new assumptions.');
+});
 field('oddsForm').addEventListener('submit', event=>{
   event.preventDefault();
   const {account,target}=horizonTarget();
@@ -707,13 +719,18 @@ if (new URLSearchParams(location.search).get('from')==='position') {
   } catch {}
   const age=data?Date.now()-data.createdAt:Infinity;
   if (age>=0&&age<600000) {
-    const newSheet={id:crypto.randomUUID(),name:'Position ticket plan',values:{compoundMode:'individual',sheetLosses:defaults.sheetLosses,sheetKeep:defaults.sheetKeep},
-      accounts:[{name:'Position ticket',basis:'dollars',equity:String(data.equity),
+    const type={prop:'Prop',perp:'Perp',personal:'Live'}[data.ticket?.type];
+    const label=type && data.ticket?.instrument ? type+' · '+data.ticket.instrument+' · '+data.ticket.tier : 'Position ticket';
+    const modeledR=data.ticket?.costsIncluded ? data.ticket.reward/data.ticket.loss : 0;
+    const newSheet={id:crypto.randomUUID(),name:label+' plan',
+      positionTicket:data,ticketAssumption:modeledR>=.01&&modeledR<=100?String(Number(modeledR.toPrecision(10))):'',
+      values:{compoundMode:'individual',sheetLosses:defaults.sheetLosses,sheetKeep:defaults.sheetKeep},
+      accounts:[{name:label,basis:'dollars',equity:String(data.equity),
         room:String(data.room),risk:String(data.risk),target:data.goal===null?'':String(data.goal),
         minimum:data.minimum===null?'':String(data.minimum)}]};
     library.sheets.push(newSheet);library.active=newSheet.id;
     const saved=saveLibrary();
-    field('positionImportNotice').textContent=(saved?'New sheet created':'New sheet prepared, but this browser could not save it')+' from your position ticket. Existing sheets were not changed. Your risk cap is the starting input; the loss-streak rule may lower it. Add or confirm your profit goal and projection assumptions.';
+    field('positionImportNotice').textContent=(saved?'New sheet created':'New sheet prepared, but this browser could not save it')+' from your position ticket. Existing sheets were not changed. The ticket goal chart keeps the original size and levels. Compound scenarios may further tighten risk; enter observed win rate and trade frequency. No win was booked.';
   } else field('positionImportNotice').textContent='No current position ticket was found in this tab. You can still enter your plan manually.';
   history.replaceState(null,'',location.pathname+location.hash);
 }
