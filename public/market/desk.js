@@ -35,21 +35,41 @@ document.querySelector('nav').addEventListener('click',e=>{let b=e.target.closes
 const byId=x=>document.getElementById(x);
 const et=x=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));
 let lastKey='';
-async function sync(){try{
-  const res=await fetch('/.netlify/functions/market-biases',{cache:'no-store',credentials:'same-origin'});
-  if(res.status===401||res.status===403){current=null;syncedHistory=[];data.assets=[];data.plays=[];lastKey='';out.innerHTML='';byId('desk-summary').textContent='';byId('snapshot-time').textContent='Private Market Biases';byId('observed-time').textContent='';byId('sync-status').textContent=res.status===401?'Sign in to see your saved market reads.':'Market Biases is only available to the owner.';byId('market-access').hidden=res.status!==401;return;}
-  if(!res.ok)throw Error('Desk unavailable');
-  byId('market-access').hidden=true;
-  const j=await res.json(),s=j.latest;
-  if(!s||!Array.isArray(s.assets)||!Array.isArray(s.plays))throw Error('Missing data');
-  const k=[s.checkpoint,s.observed,j.state,j.history?.length,j.history?.[1]?.observed].join('|');
-  if(k!==lastKey){lastKey=k;current=s;data.assets=s.assets;data.plays=s.plays;syncedHistory=Array.isArray(j.history)?j.history:[];render();}
-  byId('snapshot-time').textContent=s.label;
-  byId('observed-time').textContent='Observed '+et(s.observed)+' ET';
-  byId('desk-summary').textContent=s.summary;
-  const age=(Date.now()-Date.parse(s.observed))/36e5;
-  byId('sync-status').textContent=j.state==='stored'?'Saved desk checkpoint'+(age>2?' · more than 2 hours old.':'.')+' This screen checks for updates every minute while open. Not a streaming price feed.':j.state==='unavailable'?'Storage unavailable. Showing the verified launch snapshot, not fresh data.':'Showing the verified launch snapshot. Scheduled sync has not yet been verified. Not a streaming price feed.';
-}catch{byId('sync-status').textContent='Could not verify the update connection. The previous view is not current.';}}
+const feed='https://cm-market-desk-preview.glisteningokapi64.chatgpt.site';
+let bridge=null,channel='',connected=false,timer=null;
+const status=s=>{byId('sync-status').textContent=s;};
+function receive(j){
+ const s=j?.latest;
+ if(j?.state!=='stored'||!Array.isArray(s?.assets)||!Array.isArray(s?.plays))return;
+ connected=true;clearTimeout(timer);
+ const k=[s.checkpoint,s.observed,j.state,j.history?.length].join('|');
+ if(k!==lastKey){lastKey=k;current=s;data.assets=s.assets;data.plays=s.plays;syncedHistory=Array.isArray(j.history)?j.history:[];render();}
+ byId('snapshot-time').textContent=s.label;
+ byId('observed-time').textContent='Observed '+et(s.observed)+' ET';
+ byId('desk-summary').textContent=s.summary;
+ const age=(Date.now()-Date.parse(s.observed))/36e5;
+ status('Saved desk checkpoint'+(age>2?' · more than 2 hours old.':'.')+' Refreshes from scheduled checks while the connection tab is open. Not a streaming feed.');
+ byId('load-market').textContent='Reconnect private feed';
+}
+const askBridge=()=>{
+ if(!bridge)return;
+ if(bridge.closed){if(connected){connected=false;status('Connection tab closed. Showing the last saved read from this visit; reconnect for updates.');}return;}
+ bridge.postMessage({type:'cm-market-request',channel},feed);
+};
+window.addEventListener('message',e=>{
+ if(e.origin!==feed||!bridge||e.source!==bridge||e.data?.channel!==channel)return;
+ if(e.data.type==='cm-market-ready')askBridge();
+ if(e.data.type==='cm-market-data')receive(e.data.data);
+ if(e.data.type==='cm-market-unavailable')status('The private feed did not return a saved check. Reconnect, or open the standalone desk.');
+});
+function connect(){
+ clearTimeout(timer);connected=false;
+ channel=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ bridge=window.open(feed+'/risk-bridge#'+channel,'cmMarketBiasFeed');
+ if(!bridge){status('Your browser blocked the connection tab. Allow it for this page or use the standalone desk.');return;}
+ status('Complete ChatGPT sign-in if requested, then return here. If it did not connect after sign-in, tap Load private market reads again.');
+ timer=setTimeout(()=>{if(!connected)status('Still waiting for the private feed. Complete sign-in in the connection tab, then reconnect here if needed.');},12000);
+}
 const legacy=/^#(?:trade-planner|universal-size|risk-reward|atr-targets|quick-size)$/;
 if(legacy.test(location.hash)||['account','instrument'].some(k=>new URLSearchParams(location.search).has(k)))location.replace('/risk.html'+location.search+location.hash);
-else {sync();setInterval(sync,60000);}
+else {byId('load-market').addEventListener('click',connect);setInterval(askBridge,60000);}

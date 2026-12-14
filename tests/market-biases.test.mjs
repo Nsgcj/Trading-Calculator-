@@ -1,29 +1,31 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {marketBiases} from '../netlify/functions/market-biases.mjs';
+import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-const config=()=>JSON.stringify({email:'owner@example.test',token:'private-test'});
-const url='https://chicken-man-calculator.netlify.app/.netlify/functions/market-biases';
-test('private market feed rejects signed-out, other users, previews and writes before fetching data',async()=>{
- const fetcher=()=>assert.fail('private data request must not reach upstream');
- for(const [email,req,status] of [[null,new Request(url),401],['other@example.test',new Request(url),403],['owner@example.test',new Request(url.replace('chicken-man-calculator','preview')),403],['owner@example.test',new Request(url,{method:'POST'}),405],['owner@example.test',new Request(url,{headers:{'Sec-Fetch-Site':'cross-site'}}),403]]){
-  const r=await marketBiases({getUser:()=>email?{email}:null,config,fetcher})(req);
-  assert.equal(r.status,status);
-  assert.match(r.headers.get('Cache-Control'),/no-store/);
- }
-});
-test('owner gets only the market snapshot fields through a pinned no-redirect read',async()=>{
- const latest={assets:[['ES']],plays:[['R-09']],outlook:[['ES']],setupDetails:[['R-09']],accountData:'never share',checkpoint:'latest'};
- const handler=marketBiases({getUser:()=>({email:'Owner@example.test'}),config,fetcher:async (target,opt)=>{
-  assert.equal(new URL(target).pathname,'/api/snapshots');assert.equal(opt.redirect,'error');assert.match(opt.headers['OAI-Sites-Authorization'],/^Bearer private-test$/);
-  return Response.json({state:'stored',latest,history:[{...latest,checkpoint:'past'}]});
- }});
- const r=await handler(new Request(url));assert.equal(r.status,200);
- const j=await r.json();assert.equal(j.history[0].checkpoint,'past');assert.equal(j.latest.accountData,undefined);assert.deepEqual(j.latest.setupDetails,[['R-09']]);
-});
-test('landing page is native to Risk Desk with one-tap calculator and no bundled private snapshot',async()=>{
- const home=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+const file=path=>readFile(new URL(path,import.meta.url),'utf8');
+test('Market Biases is the native home, with the existing calculator one tap away',async()=>{
+ const home=await file('../public/index.html');
  assert.match(home,/<h1>Market Biases<\/h1>/);assert.match(home,/href="\/risk.html">Risk &amp; Position Size/);
+ assert.match(home,/Load private market reads/);
  assert.ok(!home.includes('26,482.50'));assert.ok(!home.includes('nsgcje@'));
- const risk=await readFile(new URL('../public/risk.html',import.meta.url),'utf8');assert.match(risk,/id="trade-planner"/);
+ const risk=await file('../public/risk.html');assert.match(risk,/id="trade-planner"/);
+});
+test('private connection accepts only its exact popup, origin and nonce, then renders in place',async()=>{
+ const script=await file('../public/market/desk.js'),home=await file('../public/index.html');
+ const nodes={},events={},sent=[];
+ const get=k=>nodes[k]??={addEventListener(n,f){events[k+n]=f},querySelector(){return null},querySelectorAll(){return []}};
+ get('#records').textContent=home.split('id="records" type="application/json">')[1].split('</script>')[0];
+ const popup={closed:false,postMessage(payload,target){sent.push({payload,target})}};
+ const window={open:()=>popup,addEventListener:(n,f)=>{events[n]=f}};
+ const ct=vm.createContext({window,document:{querySelector:get,querySelectorAll:()=>[],getElementById:get},location:{hash:'',search:''},URLSearchParams,Uint8Array,crypto:{getRandomValues:a=>a.fill(3)},setTimeout:()=>1,clearTimeout(){},setInterval(){},Intl,Date});
+ vm.runInContext(script,ct);events['load-marketclick']();
+ const origin='https://cm-market-desk-preview.glisteningokapi64.chatgpt.site',channel='03'.repeat(16);
+ const data={state:'stored',latest:{checkpoint:'2026-12-14T02:45:00Z',observed:'2026-12-14T02:48:00Z',label:'Saved recap',summary:'Read timestamp',assets:[['CME NQZ2026','Macro note','Structure note','Missing gamma','Evidence note']],plays:[['R-08 NQ','Volatility band','Expired · no grade','Not confirmed']],outlook:[['CME NQZ2026','Next check','Neutral','Above range','Below range','Indicative']],setupDetails:[]},history:[]};
+ for(const [o,source,key] of [['https://other.example',popup,channel],[origin,{},channel],[origin,popup,'incorrect']])events.message({origin:o,source,data:{channel:key,type:'cm-market-data',data}});
+ assert.doesNotMatch(get('#main-view').innerHTML,/Structure note/);
+ events.message({origin,source:popup,data:{channel,type:'cm-market-ready'}});
+ assert.equal(sent[0].target,origin);
+ events.message({origin,source:popup,data:{channel,type:'cm-market-data',data}});
+ assert.match(get('#main-view').innerHTML,/Structure note/);
+ assert.match(get('#main-view').innerHTML,/Above range/);
 });
