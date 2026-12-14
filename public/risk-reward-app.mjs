@@ -1,3 +1,4 @@
+import { atrTradeDirection } from './atr-targets.mjs';
 import { calculateRiskReward } from './risk-reward.mjs';
 import { setNumericCopyValue } from './numeric-clipboard.mjs';
 
@@ -21,9 +22,13 @@ if (section) {
     const calculated = value.status === 'calculated';
     result.hidden = !calculated;
     status.dataset.state = value.status;
+    const side=atrTradeDirection({entry:input('rrEntry'),stop:input('rrStop'),side:byId('rrSide').value});
     status.textContent = calculated
       ? (value.side === 'long' ? 'Long setup' : 'Short setup')
-      : value.message;
+      : value.status==='incomplete'&&input('rrTarget')===undefined
+        ? side ? (side==='long'?'Long':'Short')+' · '+format(Math.abs(input('rrEntry')-input('rrStop')))+' price units to stop. Use an ATR target below or enter a manual target for R/R.'
+          : 'Enter entry and stop once. Then add the ATR readings below.'
+        : value.message;
     setNumericCopyValue(byId('rrRisk'), calculated ? format(value.risk) : null);
     setNumericCopyValue(byId('rrReward'), calculated ? format(value.reward) : null);
     setNumericCopyValue(byId('rrRatio'), calculated ? format(value.rMultiple) : null);
