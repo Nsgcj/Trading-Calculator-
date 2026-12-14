@@ -33,3 +33,13 @@ test('same-tab exchange rejects untrusted origins and decrypts on reload only in
  assert.deepEqual(await decrypt(JSON.parse(store.getItem(envelope)),{store,now:now+30000}),opened);
  await assert.rejects(()=>decrypt(JSON.parse(store.getItem(envelope)),{store,now:now+5*60*60*1000}));
 });
+test('one visible bias estimate and four factors appear before the evidence on an asset',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const s=await file('../public/market/desk.js');
+ const a=s.slice(s.indexOf('function biasPanel'),s.indexOf('const reads='));
+ const render=runInNewContext(a+'; biasPanel',{H:x=>String(x).replaceAll('<','&lt;')});
+ const html=render('CME ESZ2026',{biasBoard:[['CME ESZ2026','Neutral, bearish tilt','Asia intraday','Low','Cautious','Range-bound','Unverified','Mixed']]});
+ for(const label of ['Estimated bias','Neutral, bearish tilt','Confidence: Low','Fundamental','Technical','Gamma','Quant','Unverified'])assert.ok(html.includes(label),label);
+ assert.match(render('other',{biasBoard:[]}),/Not recorded/);
+ assert.ok(s.indexOf("biasPanel(a[0],current)")<s.indexOf("<h3>Current</h3>"));
+});
