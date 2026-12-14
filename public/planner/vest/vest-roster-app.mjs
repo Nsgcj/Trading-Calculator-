@@ -127,7 +127,7 @@ function accountCard(account) {
     if (control.type === 'checkbox') control.checked = plan[key] === true;
     else control.value = plan[key] ?? (key === 'role' ? 'unassigned' : '');
   }
-  linkAccount(card.querySelector('[data-risk-link]'), '../../', account);
+  linkAccount(card.querySelector('[data-risk-link]'), '/risk.html', account);
   linkAccount(card.querySelector('[data-stack-link]'), '../stack/', account);
   renderCheck(card, account, plan);
   return card;
