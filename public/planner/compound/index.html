@@ -15,6 +15,7 @@
   <script type="module" src="./compound-app.mjs"></script>
   <script type="module" src="./risk-compare-app.mjs"></script>
   <script type="module" src="../../account-sync.mjs"></script>
+<script type="module" src="../../volatility-context-app.mjs"></script>
 </head>
 <body>
   <div class="shell">
@@ -219,6 +220,7 @@
       <section class="panel compound-horizons" id="compoundOdds" aria-labelledby="compoundHorizonsTitle">
             <h2 id="compoundHorizonsTitle">30 / 60 / 90 Day Compound Sheet</h2>
             <p class="hedge-help">See your booked progress and required pace at each checkpoint. Enter your own assumptions to run all nine hypothetical risk scenarios. Nothing here is a forecast, recommendation, or payout guarantee.</p>
+            <details class="compound-risk-details" data-volatility-view="compound" id="asset-volatility"></details>
             <form id="oddsForm" novalidate>
               <div class="hedge-fields">
                 <label class="field">Account<select id="oddsAccount"></select></label>

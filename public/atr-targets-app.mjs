@@ -113,6 +113,18 @@ if (panel) {
       : structure ? 'Enter a chart target on the profit side of entry.'
       : ladder ? (methodReady ? 'Enter the '+selectedTf+' ATR(14).' : (setup?'Choose the setup and its source timeframe.':'Choose the entry chart timeframe.')) : 'Enter a valid ATR for any timeframe.';
   }
+  window.addEventListener('riskdesk:apply-atr-reading',event=>{
+    const {timeframe,atr}=event.detail??{};
+    if(!Number.isFinite(atr)||atr<=0)return;
+    const mode=byId('atrMode').value;
+    const input= mode==='setup'&&tfSelect.value===timeframe ? byId('atrSetupValue')
+      : mode==='entry'&&entryTfSelect.value===timeframe ? byId('atrEntryValue')
+      : mode==='legacy'&&atrTimeframes.includes(timeframe) ? byId('atrValue-'+timeframe) : null;
+    if(!input || input.disabled)return;
+    input.value=String(atr);
+    render();
+    event.preventDefault();
+  });
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('input', render);
   form.addEventListener('change', render);

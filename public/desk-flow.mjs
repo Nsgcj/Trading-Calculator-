@@ -190,6 +190,12 @@ function renderSize() {
       : 'Margin not checked. Add leverage and available margin to compare, or leave blank for sizing only.'
     : '';
   $('flowTargetNote').textContent=sized&&report.targetIssue ? report.targetIssue+' Size still uses your entry and stop.' : '';
+  window.dispatchEvent(new CustomEvent('riskdesk:volatility-ticket',{detail:{
+    instrumentId:picked?.id,
+    quantity:!pending&&report.state==='sized'&&!report.overRisk&&!report.marginShort&&!report.qtyOver ? report.result?.quantity : undefined,
+    stopDistance:Number.isFinite(levels.entry)&&Number.isFinite(levels.stop)&&report.state!=='stop' ? Math.abs(levels.entry-levels.stop) : undefined,
+    targetDistance:Number.isFinite(levels.entry)&&Number.isFinite(levels.target)&&!report.targetIssue ? Math.abs(levels.target-levels.entry) : undefined,
+  }}));
   renderComparison(fields,(instrument?.symbol?instrument.symbol+' · ':'')+$('flowSizeOut').textContent);
   $('flowGoalStatus').textContent=report.goalIssue ? 'Enter a nonnegative goal for projections. It does not affect position size.' : Number.isFinite(report.goal) ? 'Account profit goal: '+money(report.goal)+'. This does not increase the trade risk cap.' : '';
 }
