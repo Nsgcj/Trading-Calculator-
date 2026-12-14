@@ -28,3 +28,19 @@ test('calculator holds one entry and stop, three target selectors, and no duplic
  assert.doesNotMatch(ticket,/id="atrDirection"/);
  assert.match(ticket,/id="atr-targets"/);
 });
+
+test('setup-origin ATR makes 4H TP1 and extends two targets, without changing the stop', async () => {
+  const { setupAtrDistances, atrTradeTargets } = await import('../public/atr-targets.mjs');
+  const result = atrTradeTargets({entry:1000,stop:1025,tick:.01,atr:setupAtrDistances('4h',80)});
+  assert.equal(result.direction,'short');
+  assert.deepEqual(result.targets.map(row=>row.target),[920,880,840]);
+  assert.equal(result.outOfOrder,false);
+});
+
+test('setup ladder validates reading and supports a daily long', async () => {
+  const { setupAtrDistances, atrTradeTargets } = await import('../public/atr-targets.mjs');
+  const base={entry:100,stop:95};
+  assert.deepEqual(atrTradeTargets({...base,atr:setupAtrDistances('1d',10)}).targets.map(row=>row.target),[110,115,120]);
+  assert.ok(atrTradeTargets({...base,atr:setupAtrDistances('1d',NaN)}).targets.every(row=>row.status==='invalid'));
+  assert.ok(atrTradeTargets({...base,atr:setupAtrDistances('',10)}).targets.every(row=>row.status==='missing'));
+});

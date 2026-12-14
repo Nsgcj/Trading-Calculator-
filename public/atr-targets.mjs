@@ -1,6 +1,19 @@
 export const atrTimeframes = Object.freeze(['15m', '1h', '4h']);
 
-// Raw ATR is a price distance. The same confirmed level anchors every timeframe.
+export const setupAtrTimeframes = Object.freeze({
+  '1m':'1m', '3m':'3m', '5m':'5m', '15m':'15m', '30m':'30m', '45m':'45m',
+  '1h':'1H', '2h':'2H', '3h':'3H', '4h':'4H', '1d':'Daily', '1w':'Weekly', '1mo':'Monthly',
+});
+export const atrSetupMultipliers = Object.freeze([1, 1.5, 2]);
+
+// The setup's originating candle supplies one volatility reading for the whole ladder.
+export function setupAtrDistances(timeframe, reading) {
+  if (!Object.hasOwn(setupAtrTimeframes, timeframe)) return {};
+  return Object.fromEntries(atrTimeframes.map((slot, i) =>
+    [slot, reading === undefined ? undefined : reading * atrSetupMultipliers[i]]));
+}
+
+// Raw ATR (or a scaled ATR distance) is a price distance.
 export function calculateAtrTargets({ anchor, direction, atr = {} } = {}) {
   const sign = direction === 'long' ? 1 : direction === 'short' ? -1 : 0;
   const anchorValid = Number.isFinite(anchor);
