@@ -1,0 +1,13 @@
+.goal-roadmap{margin:12px 0;padding:12px;border:1px solid var(--line,#324155);border-radius:9px;min-width:0}
+.goal-roadmap[hidden]{display:none}
+.goal-roadmap h3{margin:0 0 8px}
+.goal-roadmap p{margin:.45rem 0}
+.goal-chart{display:grid;gap:.45rem;margin:.9rem 0}
+.goal-chart-row{display:grid;grid-template-columns:minmax(34px,.7fr) minmax(36px,2fr) minmax(66px,1fr);align-items:center;gap:.4rem;font-size:.85rem}
+.goal-chart-row span{overflow-wrap:anywhere}
+.goal-chart-row span:last-child{text-align:right}
+.goal-chart progress{width:100%;accent-color:var(--teal,#54dec3)}
+.goal-table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.85rem;table-layout:fixed}
+.goal-table caption{text-align:left;font-weight:650;margin-bottom:.3rem}
+.goal-table th,.goal-table td{padding:.4rem .25rem;text-align:left;border-bottom:1px solid var(--line,#324155);overflow-wrap:anywhere}
+#universal-size .flow-primary{margin-top:.65rem}

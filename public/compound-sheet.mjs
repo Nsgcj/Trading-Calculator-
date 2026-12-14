@@ -62,5 +62,11 @@ export function positionCompoundAccount(input) {
   const {equity,room,risk,goal,minimum,createdAt}=input??{};
   if (!positive(equity)||!positive(room)||room>equity||!positive(risk)||risk>room
     || !Number.isFinite(createdAt) || createdAt<=0) return null;
-  return {createdAt,equity,room,risk,goal:positive(goal)?goal:null,minimum:positive(minimum)?minimum:null};
+  const base={createdAt,equity,room,risk,goal:positive(goal)?goal:null,minimum:positive(minimum)?minimum:null};
+  if(!input.ticket)return base;
+  const {type,instrument,tier,loss,reward,costsIncluded}=input.ticket;
+  if(!['prop','perp','personal'].includes(type)||!['low','medium','high','custom'].includes(tier)
+    || typeof instrument!=='string'||!instrument.trim()||instrument.length>90
+    || !positive(loss)||loss>risk+1e-7||(reward!==null&&!Number.isFinite(reward)))return null;
+  return {...base,ticket:{type,instrument,tier,loss,reward,costsIncluded:costsIncluded===true}};
 }
