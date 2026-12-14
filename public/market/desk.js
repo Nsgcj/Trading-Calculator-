@@ -1,3 +1,4 @@
+import {begin,decrypt,envelope,pending} from './session.js';
 const data=JSON.parse(document.querySelector('#records').textContent), out=document.querySelector('#main-view');
 const markets=['ES','NQ','GC','CL','ZS','BTC'];let view='latest',filter='All',syncedHistory=[],current=null,pastKey='';const marketOf=name=>/ES[ZHUM]20|CME ES\b/.test(name)?'ES':/NQ[ZHUM]20|CME NQ\b/.test(name)?'NQ':/COMEX GC|\bGC[FGJMQVZ]20/.test(name)?'GC':/NYMEX CL|\bCL[A-Z]20/.test(name)?'CL':/\bZS\b|CBOT ZS/.test(name)?'ZS':/BTC/.test(name)?'BTC':null;
 const H=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=s=>H(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
@@ -13,7 +14,7 @@ if(view==='latest'){
  const old=past?.assets?.find(r=>r[0]===a[0]);
  const outlook=(current?.outlook??[]).find(r=>r[0]===a[0]);
  return '<article class="asset-card"><h2>'+H(a[0])+'</h2><div class="bias-grid"><section><h3>Current</h3>'+reads(a)+assetDetails(a[0])+'</section><section><h3>Past</h3>'+(old?'<p class="small">'+H(past.label)+'</p>'+reads(old):'<p>No saved read for this exact market at the selected checkpoint.</p>')+'</section><section class="outlook"><h3>Projected outlook</h3>'+(outlook?'<p class="small">'+H(outlook[1])+' · Scenario, not a signal</p>'+[['Base case',outlook[2]],['Upside if',outlook[3]],['Downside if',outlook[4]],['Evidence & limits',outlook[5]]].map(([n,v])=>'<p class="label">'+n+'</p><p>'+fmt(v)+'</p>').join(''):'<p>No supported outlook recorded for this checkpoint.</p>')+'</section></div></article>';
- }).join('')+(rows.length?'':'<p>No current read saved for this market.</p>');
+ }).join('')+(rows.length?'':(current?'<p>No saved read for this market at the latest checkpoint.</p>':'<p>Load private reads to see the saved checkpoints.</p>'));
 }
 if(view==='plays'){const rows=data.plays.filter(r=>selected==='All'||inMarket(r,selected));out.innerHTML=picker+'<p class="small">'+rows.length+' playbook '+(rows.length===1?'variant':'variants')+' shown. Phase is not a grade. No complete trigger means no grade.</p><details class="legend"><summary>Grading and phase rules</summary><p>Context · Forming · Armed · Confirmed · Entry available or missed · Managing · Resolved. A play uses only its own rules.</p><dl>'+data.grades.map(r=>'<dt>'+fmt(r[0])+'</dt><dd>'+fmt(r[1])+'</dd>').join('')+'</dl><p>Off-window matches never earn S/A. A tested positive adaptation can earn B; a clean untested match is C. This does not change entry permission.</p></details>'+rows.map(r=>setupCard(r,detailsFor(current).find(d=>d[0]===r[0]))).join('')+(rows.length?'':'<p>No approved positive playbook variant in this preview for '+H(selected)+'.</p>');}
 if(view==='history'){out.innerHTML=picker+'<h2 class="sectiontitle">What changed</h2>'+((selected==='All'&&syncedHistory.length)?syncedHistory.map(z=>'<article class="history"><h3>'+H(z.label)+'</h3><p>'+H(z.summary)+'</p></article>').join(''):'')+'<p class="small">Saved checkpoint observations. An unchanged check never creates a new trade signal.</p>'+data.archive.filter(r=>selected==='All'||selected===r[0]).map(r=>'<article class="history"><h3>'+H(r[0])+'</h3><p><time>'+H(r[3])+'</time> &nbsp;'+H(r[4])+'</p><p class="small"><time>'+H(r[1])+'</time> &nbsp;'+H(r[2])+'</p></article>').join('');}
@@ -35,41 +36,30 @@ document.querySelector('nav').addEventListener('click',e=>{let b=e.target.closes
 const byId=x=>document.getElementById(x);
 const et=x=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));
 let lastKey='';
-const feed='https://cm-market-desk-preview.glisteningokapi64.chatgpt.site';
-let bridge=null,channel='',connected=false,timer=null;
 const status=s=>{byId('sync-status').textContent=s;};
 function receive(j){
  const s=j?.latest;
  if(j?.state!=='stored'||!Array.isArray(s?.assets)||!Array.isArray(s?.plays))return;
- connected=true;clearTimeout(timer);
+
  const k=[s.checkpoint,s.observed,j.state,j.history?.length].join('|');
  if(k!==lastKey){lastKey=k;current=s;data.assets=s.assets;data.plays=s.plays;syncedHistory=Array.isArray(j.history)?j.history:[];render();}
  byId('snapshot-time').textContent=s.label;
  byId('observed-time').textContent='Observed '+et(s.observed)+' ET';
  byId('desk-summary').textContent=s.summary;
  const age=(Date.now()-Date.parse(s.observed))/36e5;
- status('Saved desk checkpoint'+(age>2?' · more than 2 hours old.':'.')+' Refreshes from scheduled checks while the connection tab is open. Not a streaming feed.');
- byId('load-market').textContent='Reconnect private feed';
+ status('Saved desk checkpoint'+(age>2?' · more than 2 hours old.':'.')+' Saved in this tab. Tap Refresh private reads for the latest scheduled check.');
+ byId('load-market').textContent='Refresh private reads';byId('clear-market').hidden=false;
 }
-const askBridge=()=>{
- if(!bridge)return;
- if(bridge.closed){if(connected){connected=false;status('Connection tab closed. Showing the last saved read from this visit; reconnect for updates.');}return;}
- bridge.postMessage({type:'cm-market-request',channel},feed);
-};
-window.addEventListener('message',e=>{
- if(e.origin!==feed||!bridge||e.source!==bridge||e.data?.channel!==channel)return;
- if(e.data.type==='cm-market-ready')askBridge();
- if(e.data.type==='cm-market-data')receive(e.data.data);
- if(e.data.type==='cm-market-unavailable')status('The private feed did not return a saved check. Reconnect, or open the standalone desk.');
-});
-function connect(){
- clearTimeout(timer);connected=false;
- channel=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
- bridge=window.open(feed+'/risk-bridge#'+channel,'cmMarketBiasFeed');
- if(!bridge){status('Your browser blocked the connection tab. Allow it for this page or use the standalone desk.');return;}
- status('Complete ChatGPT sign-in if requested, then return here. If it did not connect after sign-in, tap Load private market reads again.');
- timer=setTimeout(()=>{if(!connected)status('Still waiting for the private feed. Complete sign-in in the connection tab, then reconnect here if needed.');},12000);
+async function connect(){
+ const b=byId('load-market');b.disabled=true;
+ try{status('Opening your private Market Desk in this tab.');location.assign(await begin());}
+ catch{b.disabled=false;status('This browser could not start a private connection. Try opening Risk Desk in Safari.');}
+}
+function clear(){try{sessionStorage.removeItem(envelope);sessionStorage.removeItem(pending);}catch{}location.reload();}
+async function restore(){
+ try{const saved=sessionStorage.getItem(envelope);if(saved)receive(await decrypt(JSON.parse(saved)));}
+ catch{try{sessionStorage.removeItem(envelope);}catch{}status('The private view expired in this tab. Load private market reads to reconnect.');}
 }
 const legacy=/^#(?:trade-planner|universal-size|risk-reward|atr-targets|quick-size)$/;
 if(legacy.test(location.hash)||['account','instrument'].some(k=>new URLSearchParams(location.search).has(k)))location.replace('/risk.html'+location.search+location.hash);
-else {byId('load-market').addEventListener('click',connect);setInterval(askBridge,60000);}
+else {byId('load-market').addEventListener('click',connect);byId('clear-market').addEventListener('click',clear);restore();addEventListener('pageshow',restore);}
