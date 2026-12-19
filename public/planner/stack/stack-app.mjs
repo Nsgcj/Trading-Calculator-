@@ -369,7 +369,7 @@ form.addEventListener('submit', event => {
     showStatus('Wait for each account’s order rules or retry market data before sizing.', 'attention');
   } else {
     const accounts = [...rows].map(([row, state]) => readRow(row, state));
-    renderPlan(sizeStackPlan({ side: side.value, confirmed: confirmed.checked, portfolioCap: number(field('stackPortfolioCap')), accounts }), accounts);
+    renderPlan(sizeStackPlan({ side: side.value, confirmed: confirmed.checked, portfolioCap: number(field('stackPortfolioCap')), accounts:accounts.map(row=>({...row,enforceSetupCap:true})) }), accounts);
   }
   remember();
   field('stackResultsTitle').focus();

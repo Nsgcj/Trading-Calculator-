@@ -471,7 +471,7 @@ function render(){
   const fromSheet=rowPlan?importedIdeaLimit(rowPlan,remaining,maxDraw,num(value('tradeRisk'))):null;
   const badOverride=[num(value('drawdownLimit')),num(value('tradeRisk'))].some(v=>Number.isFinite(v)&&v<0);
   const needsPriceCheck=i&&i.id!==chart?.id&&!$('samePrices').checked;
-  const planInputs={account:a,instrument:available,compatible:!needsPriceCheck,anchor:value('anchor'),invalidation:value('invalidation'),zones,
+  const planInputs={enforceSetupCap:true,account:a,instrument:available,compatible:!needsPriceCheck,anchor:value('anchor'),invalidation:value('invalidation'),zones,
    drawdownLimit:badOverride?maxDraw:(fromSheet?.drawdown??maxDraw),
    riskTier:value('setupRiskTier'),tradeRisk:(!handoff&&!sheetToken)||badOverride?value('tradeRisk'):(fromSheet?.risk??0),buffer:value('buffer'),wick:value('wick')};
   // Read the existing cap without requesting full sizing, then apply the context cap once.

@@ -1,4 +1,4 @@
-import { MODES, fmt, usd, resolveSizingSpec } from './engine.mjs';
+import { MODES, fmt, usd, resolveSizingSpec, executionCopyAllowed } from './engine.mjs';
 import { buildQuickSizeGrid, sizeQuickDollars } from './quick-size.mjs';
 
 const byId = id => document.getElementById(id);
@@ -133,7 +133,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
       panel.append(list);
     }
     dollarResult.replaceChildren(panel);
-    if (result.status === 'CALCULATED' && !current.specPending) appendCopy(dollarResult, result.quantity);
+    if (executionCopyAllowed(result,{pending:current.specPending})) appendCopy(dollarResult, result.quantity);
   }
 
   function showCell(row, column, result, unit, button) {
@@ -163,7 +163,7 @@ export function createQuickSize({ settings, save, selectAccount, selectInstrumen
       text.append(list);
     }
     selection.replaceChildren(text);
-    if (result.status === 'CALCULATED' && !row.isHypothetical && !current.specPending) {
+    if (!row.isHypothetical && executionCopyAllowed(result,{pending:current.specPending})) {
       appendCopy(selection, result.quantity);
     }
   }

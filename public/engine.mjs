@@ -3,6 +3,32 @@ import { DEFAULT_CONTEST_ACCOUNT, PHIDIAS_ADVENT_2026, getContestInstrumentLimit
 
 import { add, affordableQuantity, compare, decimal, decimalNumber, multiply, negate, snap } from './decimal-grid.mjs';
 
+export const MAX_EXECUTION_RISK_FRACTION = 0.15;
+export const ACCOUNT_VERIFICATION_MS = 30 * 60_000;
+export const SPEC_VERIFICATION_MS = 24 * 60 * 60_000;
+const snapshot = (record, keys) => JSON.stringify(keys.map(key => record?.[key] ?? null));
+const accountKeys = ['id','platform','stage','equity','floor','reserve','committedRisk','dailyRemaining','noDailyLimit','maxQuantity'];
+const specKeys = ['id','symbol','platform','unit','tickSize','pointValueQuote','quoteToUSD','quantityStep','minQuantity','minNotionalQuote'];
+const costsKeys = ['slippageTicks','spreadTicks','feePerUnit'];
+export const accountRiskSnapshot = a => snapshot(a,accountKeys);
+export const instrumentRiskSnapshot = s => snapshot(s,specKeys);
+export const executionCostSnapshot = c => snapshot(c,costsKeys);
+const freshBy = (at, until, now) => Number.isFinite(at) && at > 0 && at <= now && now < until;
+export function verifiedAccountAt(a, now = Date.now()) {
+  return a?.verified === true && Number.isFinite(a.committedRisk) && a.committedRisk >= 0
+    && (a.noDailyLimit === true || (Number.isFinite(a.dailyRemaining) && a.dailyRemaining >= 0))
+    && a.verification?.snapshot === accountRiskSnapshot(a)
+    && freshBy(a.verification?.at, a.verification?.at + ACCOUNT_VERIFICATION_MS, now);
+}
+export function verifiedInstrumentAt(s, now = Date.now()) {
+  if (!s?.verified || s.platform === 'hyperliquid') return false;
+  const at = s.verification?.at;
+  return s.verification?.snapshot === instrumentRiskSnapshot(s) && freshBy(at, at + SPEC_VERIFICATION_MS, now);
+}
+export const executionCopyAllowed = (result, {pending=false, now=Date.now()}={}) =>
+  !pending && result?.status === 'CALCULATED' && result?.copyVerified === true
+  && Number.isFinite(result.copyUntil) && now >= result.copyCheckedAt && now < result.copyUntil
+  && Number.isFinite(result.quantity) && !result.planOnly;
 export const RISK_TIERS = Object.freeze([
   Object.freeze({ key:'low', label:'Low', initial:2 }),
   Object.freeze({ key:'medium', label:'Medium', initial:5 }),
@@ -332,9 +358,14 @@ export function sizePosition(p) {
   const session=contest?getContestStatus(contestId,now):null;
   const contestStatus=contest?session?.status??'unknown':undefined;
   const contestGate=contest?getAdventSizingGate(session,now,a.adventPlatform):null;
-  const planOnly=contestGate!==null;
+  const planOnly=contestGate!==null || p.paperOnly===true;
   const h=getHeadroom(a), riskFraction=numeric(p.riskFraction);
-  const accountBudget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
+  if (p.paperOnly===true) warnings.push('Paper scenario only. Order quantities and plans cannot be copied.');
+  const requestedBudget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
+  const executionBudget=getRiskBudget(a,MAX_EXECUTION_RISK_FRACTION);
+  const accountBudget=requestedBudget===null || planOnly || p.enforceSetupCap!==true || executionBudget===null
+    ? requestedBudget : Math.min(requestedBudget,executionBudget);
+  if (accountBudget!==null && accountBudget < requestedBudget) warnings.push('Execution sizing is capped at 15% of usable drawdown, including costs.');
   const dollarCap=p.dollarCap===undefined?undefined:numeric(p.dollarCap);
   const budget=accountBudget===null || dollarCap===undefined ? accountBudget
     : finitePositive(dollarCap) ? Math.min(accountBudget,dollarCap) : null;
@@ -519,9 +550,16 @@ export function sizePosition(p) {
   if (riskFraction>=0.25) warnings.push('High-risk mode: one adverse move could consume a large share of available drawdown.');
   if (!contest && !a.noDailyLimit && a.stage!=='personal' && (a.dailyRemaining==null || a.dailyRemaining==='')) warnings.push('Sizing uses remaining drawdown. Enter any separate daily loss allowance from your plan.');
   if (contest) warnings.push('Contest sizing covers one order. Apply a tighter remaining position cap if you have open exposure.');
-  if (planOnly) warnings.push(ADVENT_PLAN_ONLY_MESSAGES[contestGate]+' This simulation is for planning only.');
+  if (contestGate!==null) warnings.push(ADVENT_PLAN_ONLY_MESSAGES[contestGate]+' This simulation is for planning only.');
   const verified=Boolean(a.verified && specCurrent && !differentPlatform && !planOnly);
+  const costConfirmed = a.verification?.costs === executionCostSnapshot({slippageTicks:slip,spreadTicks:spread,feePerUnit:fees});
+  const copyVerified = verified && verifiedAccountAt(a,now) && verifiedInstrumentAt(s,now) && costConfirmed
+    && !distanceOnly && !autoStop && !noStop && !budgetStop && executionBudget!==null
+    && compare(modeledLoss,decimal(executionBudget))<=0;
+  if (verified && !copyVerified && !distanceOnly) warnings.push('Planning only for copy: confirm the current account, aggregate working/open risk, contract spec and costs, and use a structural stop.');
+  const copyUntil=copyVerified ? Math.min(a.verification.at+ACCOUNT_VERIFICATION_MS,s.verification.at+SPEC_VERIFICATION_MS) : null;
   return {
+    copyVerified,copyUntil,copyCheckedAt:now,
     status:verified?'CALCULATED':'VERIFY',warnings,errors,...resultContext,
     quantity:qty,risk,expectedReward:reward,rrNet:noTarget?undefined:reward/risk,
     maxLossFraction: risk/h.raw, reservePostStop: h.raw-risk,

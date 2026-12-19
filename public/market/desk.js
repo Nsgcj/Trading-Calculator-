@@ -19,6 +19,7 @@ if(view==='latest'){
 if(view==='plays'){const rows=data.plays.filter(r=>selected==='All'||inMarket(r,selected));out.innerHTML=picker+'<p class="small">'+rows.length+' playbook '+(rows.length===1?'variant':'variants')+' shown. Phase is not a grade. No complete trigger means no grade.</p><details class="legend"><summary>Grading and phase rules</summary><p>Context · Forming · Armed · Confirmed · Entry available or missed · Managing · Resolved. A play uses only its own rules.</p><dl>'+data.grades.map(r=>'<dt>'+fmt(r[0])+'</dt><dd>'+fmt(r[1])+'</dd>').join('')+'</dl><p>Off-window matches never earn S/A. A tested positive adaptation can earn B; a clean untested match is C. This does not change entry permission.</p></details>'+rows.map(r=>setupCard(r,detailsFor(current).find(d=>d[0]===r[0]))).join('')+(rows.length?'':'<p>No approved positive playbook variant in this preview for '+H(selected)+'.</p>');}
 if(view==='history'){out.innerHTML=picker+'<h2 class="sectiontitle">What changed</h2>'+((selected==='All'&&syncedHistory.length)?syncedHistory.map(z=>'<article class="history"><h3>'+H(z.label)+'</h3><p>'+H(z.summary)+'</p></article>').join(''):'')+'<p class="small">Saved checkpoint observations. An unchanged check never creates a new trade signal.</p>'+data.archive.filter(r=>selected==='All'||selected===r[0]).map(r=>'<article class="history"><h3>'+H(r[0])+'</h3><p><time>'+H(r[3])+'</time> &nbsp;'+H(r[4])+'</p><p class="small"><time>'+H(r[1])+'</time> &nbsp;'+H(r[2])+'</p></article>').join('');}
 }
+const et=x=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));
 const key=z=>z?z.checkpoint+'|'+z.observed:'';
 function biasPanel(a,s,extraClass=''){
  const row=s?.biasBoard?.find(x=>Array.isArray(x)&&x.length===8&&x[0]===a);
@@ -26,11 +27,50 @@ function biasPanel(a,s,extraClass=''){
  if(!row)return '<section class="bias-head '+extraClass+'"><p class="label">Estimated bias</p><strong>Not recorded for this checkpoint</strong></section>';
  return '<section class="bias-head '+extraClass+'" aria-label="Estimated market bias"><p class="label">Estimated bias</p><h3>'+H(row[1])+'</h3><p class="bias-meta">'+H(row[2])+' · Confidence: '+H(row[3])+'</p><dl class="bias-factors">'+labels.map((n,i)=>'<div><dt>'+n+'</dt><dd>'+H(row[i+4])+'</dd></div>').join('')+'</dl>'+(s.biasBoardSource?'<p class="small">'+H(s.biasBoardSource)+'</p>':'')+'</section>';
 }
-const reads=a=>['Fundamental bias','Technical / playbook','Gamma exposure','Quantitative evidence'].map((n,i)=>'<p class="label">'+n+'</p><p>'+fmt(a[i+1])+'</p>').join('');
+const reads=a=>{
+ const raw=String(a[2]??'');
+ const marker=/\s*TradingView Technicals:\s*/i;
+ const match=marker.exec(raw);
+ const chart=(match?raw.slice(0,match.index):raw).replace(/\bFreshness:\s*\{[^{}]*\}/i,'').trim()||'Unverified';
+ const rating=(match?raw.slice(match.index+match[0].length):'').trim()||'Unverified for this checkpoint.';
+ const split=(value,pattern)=>{const text=String(value??'');const m=pattern.exec(text);return m?[text.slice(0,m.index).trim(),text.slice(m.index+m[0].length).trim()]:[text,''];};
+ const [macro,events]=split(a[1],/\bEconomic releases:\s*/i);
+ const [fundamentals,fundEvidence]=split(macro,/\bEvidence:\s*/i);
+ const [gamma,gammaEvidence]=split(a[3],/\bEvidence:\s*/i);
+ const evidence=[['Fundamental bias',fundamentals,fundEvidence],['Chart structure / playbook',chart],['TradingView Technicals',rating,'Indicator cross-check from the same price data, not an independent vote or entry signal.'],['Gamma exposure',gamma,gammaEvidence],['Quantitative evidence',a[4]]];
+ return freshnessPanel(raw)+evidence.map(([n,v,info])=>'<p class="label">'+n+'</p><p>'+fmt(v||'Unverified for this checkpoint.')+'</p>'+(info?'<p class="small">'+fmt(info)+'</p>':'')).join('')+
+ '<details class="market-setup"><summary>Economic release evidence</summary><p>'+fmt(events||'No event evidence recorded for this checkpoint.')+'</p><p class="small">Locked forecast, first actual, revision and 5m/15m reactions are tracked separately when verified. A reaction alone does not prove cause.</p></details>';
+};
+const when=v=>v&&Number.isFinite(Date.parse(v))?et(v)+' ET':'Not recorded';
+const freshnessLabels={ready:'Source check complete',completed_no_setup:'Completed: no setup',not_assessed:'Not assessed',stale:'Stale',failed:'Check failed'};
+const utcTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v.replace('Z','.000Z')?Date.parse(v):NaN;
+function freshnessFrom(raw){
+ const m=/\bFreshness:\s*(\{[^{}]*\})/i.exec(String(raw??''));
+ if(!m)return null;
+ try{const x=JSON.parse(m[1]);
+ if(!Object.hasOwn(freshnessLabels,x.status)||typeof x.source!=='string'||!x.source.trim())return null;
+ return x;}catch{return null;}
+}
+function sourceGate(f,now=Date.now()){
+ if(!f)return 'Not assessed: no symbol-specific source record';
+ if(f.status==='failed')return 'Check failed';
+ if(f.status==='not_assessed')return 'Not assessed';
+ if(f.status==='stale'||utcTime(f.expires)<=now)return 'Stale: source check expired';
+ if(f.status==='completed_no_setup')return 'Completed: no setup';
+ const o=utcTime(f.observed),b=utcTime(f.closedBar),e=utcTime(f.expires);
+ if(!(b<=o&&o<=now&&e>o&&e>now&&Number.isFinite(f.delayMinutes)&&f.delayMinutes>=0)) return 'Unverified: missing or invalid source timing';
+ return '';
+}
+function freshnessPanel(raw){
+ const f=freshnessFrom(raw);
+ if(!f)return '<p class="small">Freshness: Not assessed for this exact symbol.</p>';
+ const fields=[['Source',f.source],['Observed',when(f.observed)],['Last closed bar',when(f.closedBar)],['Verified delay',typeof f.delayMinutes==='number'&&Number.isFinite(f.delayMinutes)&&f.delayMinutes>=0?f.delayMinutes+' min':'Unverified'],['Check expiry',when(f.expires)]];
+ return '<details class="market-setup"><summary>'+H(sourceGate(f)||freshnessLabels[f.status])+'</summary><dl>'+fields.map(([k,v])=>'<dt>'+H(k)+'</dt><dd>'+H(v)+'</dd>').join('')+'</dl></details>';
+}
 const detailsFor=s=>s?.setupDetails??[];
 function setupCard(r,d){
  const lines=d?[['Validated',d[5]],['Invalidated / expired',d[6]],['Still unverified',d[7]],['Key levels & next confirmation',d[9]],['Entry cutoff & exit',d[10]],['Evidence / source',d[11]]]:[];
- return '<article class="item setup"><h3>'+H(r[1])+'</h3><p class="small">'+(d?H(d[1])+' · '+H(d[2])+' · '+H(d[3])+' · ':'')+H(r[0])+'</p><p class="state">'+H(r[2])+'</p>'+(d?'<p><b>Setup time:</b> '+fmt(d[4])+'</p><p><b>Bias now:</b> '+fmt(d[8])+'</p><details><summary>Rule-by-rule evidence</summary>'+lines.map(([k,v])=>'<p><b>'+k+':</b> '+fmt(v)+'</p>').join('')+'</details>':'<p>'+fmt(r[3])+'</p>')+'</article>';
+ return '<article class="item setup"><h3>'+H(r[1])+'</h3><p class="small">'+(d?H(d[1])+' · '+H(d[2])+' · '+H(d[3])+' · ':'')+H(r[0])+'</p><p class="state">'+H(/\b(?:ready|entry conditions met|entry available|eligible|live-eligible)\b/i.test(r[2])&&!/review.only|research.only|not ready/i.test(r[2])?'Not ready · see current source and entry window':r[2])+'</p>'+(d?'<p><b>Setup time:</b> '+fmt(d[4])+'</p><p><b>Bias now:</b> '+fmt(d[8])+'</p><details><summary>Rule-by-rule evidence</summary>'+lines.map(([k,v])=>'<p><b>'+k+':</b> '+fmt(v)+'</p>').join('')+'</details>':'<p>'+fmt(r[3])+'</p>')+'</article>';
 }
 function assetDetails(name){
  const rows=detailsFor(current).filter(d=>d[1]===name).map(d=>[data.plays.find(r=>r[0]===d[0]),d]).filter(([r])=>r);
@@ -40,7 +80,7 @@ out.addEventListener('change',e=>{if(e.target.id==='compare'){pastKey=e.target.v
 document.querySelector('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-view]');if(b)setView(b.dataset.view);});out.addEventListener('click',e=>{let b=e.target.closest('button[data-market]');if(b){filter=b.dataset.market;render();out.querySelector('button[data-market="'+filter+'"]')?.focus();}});render();
 
 const byId=x=>document.getElementById(x);
-const et=x=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));
+
 let lastKey='';
 const status=s=>{byId('sync-status').textContent=s;};
 function receive(j){

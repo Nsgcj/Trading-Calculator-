@@ -157,7 +157,7 @@
           <div class="flow-fields">
             <div class="field"><label for="flowEquity">Account size / current equity (USD)</label><input data-number-paste id="flowEquity" type="number" min="0" step="any" inputmode="decimal"></div>
             <div class="field"><label for="flowRoom">Remaining drawdown (USD)</label><input data-number-paste id="flowRoom" type="number" min="0" step="any" inputmode="decimal" aria-describedby="flowRoomHelp"><small id="flowRoomHelp">Enter the dollars you can still lose before your cutoff.</small></div>
-            <div class="field"><label for="flowTier">Risk tier</label><select id="flowTier"><option value="low" selected>Low · 2%</option><option value="medium">Medium · 5%</option><option value="high">High · 15%</option><option value="custom" hidden>Custom cap</option></select></div>
+            <div class="field"><label for="flowTier">Risk tier</label><select id="flowTier"><option value="low" selected>Low · 2%</option><option value="medium">Medium · 5%</option><option value="standard">Standard · 12%</option><option value="high">High · 15%</option><option value="custom" hidden>Custom cap</option></select></div>
             <div class="field"><label for="flowGoal">Profit still needed (USD, optional)</label><input data-number-paste id="flowGoal" type="number" min="0" step="any" inputmode="decimal"></div>
           </div>
           <div class="flow-result-heading"><h3>Position ticket</h3><span id="flowTicketStatus" class="flow-ticket-badge">Needs inputs</span></div>
@@ -192,7 +192,9 @@
           <p class="micro-note" id="flowStyleHelp"></p>
             <div class="flow-fields">
               <div class="field"><label for="flowReserve">Safety reserve (USD)</label><input id="flowReserve" type="number" min="0" step="any" inputmode="decimal"><small>Amount to leave unused above your loss floor.</small></div>
-              <div class="field"><label for="flowCommitted">Risk already committed (USD)</label><input id="flowCommitted" type="number" min="0" step="any" inputmode="decimal"><small>Include open positions and working adds; leave blank if already deducted from remaining drawdown.</small></div>
+              <div class="check-row"><input type="checkbox" id="flowVerify"><label for="flowVerify">I verified current limits, aggregate open/working risk, and these costs (30 minutes).</label></div>
+              <div class="check-row"><input type="checkbox" id="flowNoDaily"><label for="flowNoDaily">No separate daily loss cap applies.</label></div>
+              <div class="field"><label for="flowCommitted">Risk already committed (USD)</label><input id="flowCommitted" type="number" min="0" step="any" inputmode="decimal"><small>Enter whole-account stop risk plus working adds, including costs. Use 0 only if nothing remains unreserved; don't subtract twice.</small></div>
               <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"><small>Use what remains after existing exposure, not the original daily limit.</small></div>
               <div class="field"><label for="flowCheckQty">Check a planned or filled size (optional, native quantity)</label><input id="flowCheckQty" type="number" min="0" step="any" inputmode="decimal"><small>Shows what this size would risk without treating it as approved.</small></div>
               <div class="field"><label for="flowMaxQty">Maximum quantity (native units)</label><input id="flowMaxQty" type="number" min="0" step="any" inputmode="decimal"></div>
@@ -279,8 +281,8 @@
             <div class="risk-biscuit-title"><span aria-hidden="true">⚡</span><h3 id="biscuitTitle">Risk the Biscuit</h3></div>
             <div class="risk-biscuit-levels">
               <button class="mode-card" type="button" id="mode-lotteryLow" data-mode="lotteryLow" aria-pressed="false"><strong>Level 1</strong><small><b id="lotteryLowPercent">15%</b> of usable drawdown</small></button>
-              <button class="mode-card" type="button" id="mode-lotteryMid" data-mode="lotteryMid" aria-pressed="false"><strong>Level 2</strong><small><b id="lotteryMidPercent">30%</b> of usable drawdown</small></button>
-              <button class="mode-card" type="button" id="mode-lottery" data-mode="lottery" aria-pressed="false"><strong>Level 3</strong><small><b id="lotteryPercent">60%</b> of usable drawdown</small></button>
+              <button class="mode-card" type="button" id="mode-lotteryMid" data-mode="lotteryMid" aria-pressed="false"><strong>Level 2 · Paper only</strong><small><b id="lotteryMidPercent">30%</b> of usable drawdown</small></button>
+              <button class="mode-card" type="button" id="mode-lottery" data-mode="lottery" aria-pressed="false"><strong>Level 3 · Paper only</strong><small><b id="lotteryPercent">60%</b> of usable drawdown</small></button>
             </div>
           </div>
         </div>
@@ -339,6 +341,7 @@
           <div class="field-row"><div class="field"><label for="equity">Current equity <span>USD</span></label><input data-number-paste type="number" id="equity" step="any" min="0" inputmode="decimal" /></div><div class="field"><label for="floor"><span id="accountFloorLabel">Current failure floor</span> <span>USD</span></label><input data-number-paste type="number" id="floor" step="any" min="0" inputmode="decimal" /></div></div>
           <div class="field-row"><div class="field"><label for="reserve">Extra safety reserve <span>USD</span></label><input type="number" id="reserve" step="any" min="0" inputmode="decimal" /></div><div class="field"><label for="dailyRemaining">Daily risk remaining <span>USD</span></label><input type="number" id="dailyRemaining" step="any" min="0" inputmode="decimal" placeholder="Not set" /></div></div>
           <p class="micro-note" id="dailyRemainingBasis"></p>
+          <div class="field"><label for="committedRisk">Open and working risk not already reserved <span>USD</span></label><input data-number-paste type="number" id="committedRisk" step="any" min="0" inputmode="decimal" placeholder="Enter 0 only if none" /><small>Include all open positions and working adds in this account. Enter only risk not already deducted from the drawdown or daily room you enter.</small></div>
           <div class="check-row"><input id="noDailyLimit" type="checkbox" /><label for="noDailyLimit">No daily loss cap applies to this profile</label></div>
           <p class="micro-note" id="dailyRule"></p>
           <a class="link-button" id="dailySource" target="_blank" rel="noopener noreferrer" hidden>Published daily loss rules</a>

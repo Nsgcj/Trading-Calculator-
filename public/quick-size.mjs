@@ -19,7 +19,7 @@ function nonnegative(value) {
 export function buildQuickSizeGrid({
   account = {}, instrument = {}, mode = 'drawdown', stopUnit = 'points', stopDistances = [],
   accountEquity, drawdownRoom, entry, side = 'long', riskFraction, slippageTicks, spreadTicks,
-  feePerUnit, stressExtraTicks, now,
+  feePerUnit, stressExtraTicks, now, enforceSetupCap, paperOnly,
 } = {}) {
   const errors = [];
   const scenarioErrors = [];
@@ -37,7 +37,7 @@ export function buildQuickSizeGrid({
   }
   // The account budget is independent of the stop widths. Reuse engine clamps even if the widths are unfinished.
   output.currentBudget = sizePosition({account,instrument,side,riskFraction,slippageTicks,spreadTicks,
-    feePerUnit,stressExtraTicks,now,distanceOnly:true,stopMode:'points',stopInput:NaN,targetMode:'none'}).budget;
+    feePerUnit,stressExtraTicks,now,enforceSetupCap,paperOnly,distanceOnly:true,stopMode:'points',stopInput:NaN,targetMode:'none'}).budget;
   if (errors.length) return output;
 
   output.columns = [...new Set(widths)].map((distance, index) => ({
@@ -56,7 +56,7 @@ export function buildQuickSizeGrid({
   function appendRow(id, label, equity, allowance, sizingAccount, hypothetical = false) {
     const cells = output.columns.map(({ distance }) => sizePosition({
       account: sizingAccount, instrument, entry, side, riskFraction, slippageTicks, spreadTicks, feePerUnit,
-      stressExtraTicks, now, distanceOnly: true, stopMode: stopUnit, stopInput: distance,
+      stressExtraTicks, now, enforceSetupCap, paperOnly, distanceOnly: true, stopMode: stopUnit, stopInput: distance,
       targetMode: 'none', usableDrawdownLimit: allowance ?? undefined,
     }));
     output.rows.push({
@@ -86,8 +86,8 @@ export function buildQuickSizeGrid({
 
 /** Convert a dollar loss ceiling and stop width to the selected venue's native quantity. */
 export function sizeQuickDollars({account, instrument, side = 'long', riskFraction, slippageTicks,
-  spreadTicks, feePerUnit, stressExtraTicks, now, dollars, stopUnit, stopDistance, entry} = {}) {
+  spreadTicks, feePerUnit, stressExtraTicks, now, enforceSetupCap, paperOnly, dollars, stopUnit, stopDistance, entry} = {}) {
   return sizePosition({account, instrument, side, riskFraction, slippageTicks, spreadTicks, feePerUnit,
-    stressExtraTicks, now, entry, dollarCap: number(dollars) ?? NaN,
+    stressExtraTicks, now, enforceSetupCap, paperOnly, entry, dollarCap: number(dollars) ?? NaN,
     distanceOnly: true, stopMode: stopUnit, stopInput: stopDistance, targetMode: 'none'});
 }

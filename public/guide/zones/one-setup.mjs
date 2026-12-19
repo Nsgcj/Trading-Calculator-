@@ -1,4 +1,4 @@
-import {RISK_TIERS,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
+import {RISK_TIERS, MAX_EXECUTION_RISK_FRACTION,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
 import {mergeVestAccounts,readVestRoster} from '../../vest-accounts.mjs';
 import {getContestInstrumentLimit,PHIDIAS_ADVENT_2026} from '../../contests.mjs';
 
@@ -27,7 +27,7 @@ export function bufferedStop(side,invalidation,tick,ticks){
  return pos(result)?result:null;
 }
 
-export function planAccount({account,instrument,entry,anchor,invalidation,zones=[],firstPullback={},attempts=3,drawdownLimit,tradeRisk,riskTier,buffer=2,wick,now,compatible=true}){
+export function planAccount({account,instrument,entry,anchor,invalidation,zones=[],firstPullback={},attempts=3,drawdownLimit,tradeRisk,riskTier,buffer=2,wick,now,compatible=true,enforceSetupCap=false}){
  const anchored=anchor!==undefined,e=num(anchored?anchor:entry),inv=num(invalidation),n=num(attempts),t=num(buffer);
  const userDraw=num(drawdownLimit), userRisk=num(tradeRisk);
  const manualDraw=String(drawdownLimit??'').trim()!=='',manualRisk=String(tradeRisk??'').trim()!=='';
@@ -35,9 +35,11 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
  const effective=Number.isFinite(savedBudget)?Math.min(savedBudget,manualDraw?userDraw:savedBudget):null;
  const tier=RISK_TIERS.find(item=>item.key===riskTier);
  const tierBudget=tier&&Number.isFinite(effective) ? getRiskBudget(account,tier.initial/100,manualDraw?userDraw:undefined) : null;
- const cap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
+ const profileMax=getRiskBudget(account,MAX_EXECUTION_RISK_FRACTION,manualDraw?userDraw:undefined);
+ const requestedCap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
   ?manualRisk?(Number.isFinite(userRisk)&&userRisk>=0?cents(Math.min(effective,userRisk,tierBudget??Infinity)):null)
    :tierBudget!==null?cents(tierBudget):Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null:null;
+ const cap=!enforceSetupCap?requestedCap:requestedCap===null||profileMax===null?null:cents(Math.min(requestedCap,profileMax));
  const count=zones.length+(anchored?0:1);
  const base={drawdown:draw?.raw??null,available:effective,cap,perZone:cap===null||!count?null:cents(cap/count),count};
  if(!draw)return {...base,next:'Set remaining drawdown for this account.'};
@@ -65,7 +67,7 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
   const rateFee=Number.isFinite(rate)&&rate>=0?(price+stopPrice)*num(instrument.pointValueQuote)*num(instrument.quoteToUSD)*rate:0;
   const savedFee=num(instrument.feePerUnitUSD);
   return sizePosition({account:accountCopy(split),instrument,entry:price,side,stopMode:'price',stopInput:stopPrice,targetMode:'none',
-   riskFraction:1,usableDrawdownLimit:risk,slippageTicks:2,feePerUnit:Math.max(rateFee,Number.isFinite(savedFee)?savedFee:0),now});
+   riskFraction:1,enforceSetupCap,usableDrawdownLimit:risk,slippageTicks:2,feePerUnit:Math.max(rateFee,Number.isFinite(savedFee)?savedFee:0),now});
  };
  const seen=new Set();
  const rows=(anchored?zones:[{...firstPullback,entry:e},...zones]).map((z,i)=>{
