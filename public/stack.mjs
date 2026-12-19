@@ -1,4 +1,4 @@
-import { DEFAULT_INSTRUMENTS, getHeadroom, getRiskBudget, roundQuantityDown } from './engine.mjs';
+import { DEFAULT_INSTRUMENTS, MAX_EXECUTION_RISK_FRACTION, getHeadroom, getRiskBudget, roundQuantityDown } from './engine.mjs';
 
 const families = new Map([
   ['f-es', 'ES'], ['f-mes', 'ES'], ['vest-es', 'ES'],
@@ -50,7 +50,8 @@ function prepareRow(row, side) {
   const dailyRemaining = optionalNumber(row?.dailyRemaining);
   const riskInputs = { equity: sizingEquity, floor, reserve, dailyRemaining };
   const headroom = getHeadroom(riskInputs);
-  const riskBudget = getRiskBudget(riskInputs, number(row?.riskFraction));
+  const fraction=number(row?.riskFraction);
+  const riskBudget = getRiskBudget(riskInputs, fraction>=0 && fraction<=1 ? Math.min(fraction,MAX_EXECUTION_RISK_FRACTION) : fraction);
   if (!headroom || riskBudget === null) errors.push('Enter valid marked and closed equity, account floor, reserve, risk mode and optional daily cap.');
   const maxQuantity = optionalNumber(row?.maxQuantity);
   if (maxQuantity !== null && !nonnegative(maxQuantity)) errors.push('Enter a valid total account quantity cap.');
