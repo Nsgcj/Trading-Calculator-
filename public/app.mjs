@@ -1,7 +1,7 @@
 import {accountReferences} from './account-references.mjs';
 import {supportsContractLookup,fetchContractSpec} from './contract-specs.mjs';
 import {getCurrentPrice,supportsCurrentPrice} from './quotes.mjs';
-import {ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,contractLookupCurrent,usd,fmt} from './engine.mjs';
+import {accountRiskSnapshot,instrumentRiskSnapshot,executionCostSnapshot,verifiedAccountAt,verifiedInstrumentAt,executionCopyAllowed,ACCOUNT_STAGES,MODES,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,sizePosition,resolveExitInputs,getAccountFloor,getHeadroom,contractLookupCurrent,usd,fmt} from './engine.mjs';
 import {PHIDIAS_ADVENT_2026,getContestStatus,getContestInstrumentLimit,PHIDIAS_ADVENT_PLATFORM_LAUNCH,getAdventSizingGate,ADVENT_PLAN_ONLY_MESSAGES} from './contests.mjs';
 import {mergeVestAccounts,readVestRoster} from './vest-accounts.mjs';
 import {createQuickSize} from './quick-size-app.mjs';
@@ -183,15 +183,15 @@ function syncAccountCommission(){
 function syncAccountFields(){
  const a=selectedAccount();
  const contest=isPhidiasContest();
- for(const k of ['equity','reserve','maxQuantity'])$(k).value=a[k]??'';
+ for(const k of ['equity','reserve','committedRisk','maxQuantity'])$(k).value=a[k]??'';
  $('floor').value=getAccountFloor(a)??'';
  $('floor').readOnly=contest;
  $('accountQuantityLabel').textContent=contest?'Remaining position cap (optional)':'Account max quantity';
  renderDailyRemaining();
- $('accountVerified').checked=Boolean(a.verified);
+ $('accountVerified').checked=verifiedAccountAt(a);
  $('accountVerified').labels[0].textContent=contest
   ? 'I checked the contest account’s equity, available position limit and rules in Phidias.'
-  : "I checked this account's live floor, daily limits and position caps on my platform.";
+  : "I checked the balance, working and open risk, account limits and entered costs. Valid for 30 minutes.";
  $('noDailyLimit').checked=Boolean(a.noDailyLimit);
  $('dailyRemaining').disabled=Boolean(a.noDailyLimit);
  syncAccountCommission();
@@ -242,9 +242,9 @@ function renderSpec(s){
  const pairs={tickSize:s.tickSize,pointValue:s.pointValueQuote,conversion:s.quoteToUSD,pipSize:s.pipSize,qtyStep:s.quantityStep,minQty:s.minQuantity,minNotional:s.minNotionalQuote};
  for(const [id,v] of Object.entries(pairs))$(id).value=v??'';
  const isCurrent=contractLookupCurrent(s.lookupAt);
- $('specVerified').checked=Boolean(s.verified && isCurrent && s.platform!=='hyperliquid');
+ $('specVerified').checked=verifiedInstrumentAt(s);
  $('specVerified').disabled=s.platform==='hyperliquid' || Boolean(s.lookupAt);
- $('manualSpecConfirmation').hidden=$('specVerified').disabled || Boolean(s.sourceUrl && s.verified);
+ $('manualSpecConfirmation').hidden=$('specVerified').disabled || false;
  $('specSource').textContent=`${s.source||'Custom broker specification'} · Native order size: ${s.unit} · ${s.symbol}. Price input is independent.`;
  const reference=$('contractReference');
  const url=s.sourceUrl??specificationSources[s.platform];
@@ -269,6 +269,7 @@ async function lookupSpec(){
   const rules=await fetchContractSpec(instrument,{signal:request.signal});
   if(request.signal.aborted) return;
   Object.assign(instrument,rules,{lookupAt:Date.now(),verified:true});
+  instrument.verification={at:instrument.lookupAt,snapshot:instrumentRiskSnapshot(instrument)};
   renderSpec(instrument);
   status.textContent='Published rules loaded. Quote conversion and costs are separate estimates.';
   save();
@@ -374,8 +375,8 @@ function exitInputs(){
   assumedMovePercent:inputNumber('assumedMove'),targetMode:$('targetMode').value,rr:inputNumber('rr'),
  });
 }
-function params(fraction=state.modeFractions[state.mode],now=Date.now()){
- return {account:selectedAccount(),instrument:selectedInstrument(),side:state.side,entry:quoteRequest||specRequest?NaN:inputNumber('entry'),...exitInputs(),slippageTicks:inputNumber('slippageTicks'),spreadTicks:inputNumber('spreadTicks'),feePerUnit:inputNumber('feePerUnit'),stressExtraTicks:inputNumber('stressTicks'),riskFraction:fraction,now};
+function params(fraction=state.modeFractions[state.mode],now=Date.now(),mode=state.mode){
+ return {account:selectedAccount(),instrument:selectedInstrument(),side:state.side,entry:quoteRequest||specRequest?NaN:inputNumber('entry'),...exitInputs(),slippageTicks:inputNumber('slippageTicks'),spreadTicks:inputNumber('spreadTicks'),feePerUnit:inputNumber('feePerUnit'),stressExtraTicks:inputNumber('stressTicks'),riskFraction:fraction,now,paperOnly:mode==='lotteryMid'||mode==='lottery'};
 }
 function renderSummary(r){
  const a=selectedAccount(),h=getHeadroom(a);
@@ -396,6 +397,7 @@ function renderExitPrice(field,button,price){
  $(button).disabled=!Number.isFinite(price) || price<=0;
 }
 async function copyExitPrice(field,label){
+ if(!executionCopyAllowed(currentResult,{pending:Boolean(specRequest||quoteRequest)}))return;
  const price=$(field).textContent;
  $('copyLevelStatus').hidden=false;
  try {
@@ -408,6 +410,7 @@ async function copyExitPrice(field,label){
 function renderTicket(r){
  const good=r&&r.status!=='BLOCKED'&&Number.isFinite(r.quantity),s=selectedInstrument();
  const pending=Boolean(specRequest||quoteRequest);
+ const ready=executionCopyAllowed(r,{pending});
  const tickSource=s.lookupAt?(contractLookupCurrent(s.lookupAt)?'Broker':'Last broker lookup'):s.sourceUrl?'Exchange':'Profile';
  $('appliedTickSize').textContent=specRequest?'Loading…':Number(s.tickSize)>0?`${formatExitPrice(s.tickSize)} · ${tickSource}`:'—';
  const hasMinimum=Number.isFinite(r.minimumUnitRisk);
@@ -416,7 +419,7 @@ function renderTicket(r){
  $('statusChip').className='state-chip '+(pending?'':r?.status==='CALCULATED'?'calculated':r?.status==='BLOCKED'?'blocked':'');
  $('statusChip').textContent=specRequest?'LOADING SPECS':quoteRequest?'QUOTING':good&&r.planOnly?'PLAN ONLY':r?.status??'PENDING';
  $('quantity').textContent=pending?'—':good?fmt(r.quantity,10):'NO TRADE';
- setNumericCopyValue($('quantity'), !pending && good && !r.planOnly ? fmt(r.quantity,10) : null);
+ setNumericCopyValue($('quantity'), ready ? fmt(r.quantity,10) : null,{until:ready?r.copyUntil:null});
  $('quantityUnit').textContent=s.unit??'';
  $('estimatedCosts').textContent=good?usd(r.roundTripCosts):'—';
  $('allocationUsed').textContent=good?usd(Math.max(0,r.budget-r.risk)):'—';
@@ -442,15 +445,17 @@ function renderTicket(r){
  $('stopWidth').textContent=Number.isFinite(r.stopDistance)?`${fmt(r.stopDistance,6)} pts · ${fmt(r.stopTicks,2)} ticks`:'—';
  $('stressRisk').textContent=good?'−'+usd(r.stressRisk):'—';
  $('statusMessage').className='status-message '+(pending?'':r?.status==='BLOCKED'?'blocked':r?.status==='CALCULATED'?'verified':'');
- $('statusMessage').textContent=specRequest?'Loading published tick size and order rules…':quoteRequest?'Fetching public price before sizing…':r?.status==='BLOCKED'?'BLOCKED — '+(r.errors[0]||'One or more hard risk checks failed.') :r?.planOnly?'PLAN ONLY · '+ADVENT_PLAN_ONLY_MESSAGES[r.contestGate]:r?.status==='VERIFY'?'VERIFY BEFORE USE — numbers are illustrative; check the account rules and any unverified contract assumptions.':'SIZED — values include entered execution costs. This is not broker permission to execute.';
+ $('statusMessage').textContent=specRequest?'Loading published tick size and order rules…':quoteRequest?'Fetching public price before sizing…':r?.status==='BLOCKED'?'BLOCKED — '+(r.errors[0]||'One or more hard risk checks failed.') :r?.planOnly?'PLAN ONLY · '+(ADVENT_PLAN_ONLY_MESSAGES[r.contestGate]??'Paper scenario, not an executable ticket.'):r?.status==='VERIFY'?'VERIFY BEFORE USE — numbers are illustrative; check the account rules and any unverified contract assumptions.':'SIZED — values include entered execution costs. This is not broker permission to execute.';
  $('warningList').replaceChildren(...(r?.warnings||[]).map(message=>{const el=document.createElement('div');el.className='warning-item';el.textContent=message;return el;}));
  if(!pending && r?.errors?.length>1)for(const message of r.errors.slice(1)){const el=document.createElement('div');el.className='warning-item';el.textContent=message;$('warningList').append(el);}
- $('copyBtn').disabled=r?.status!=='CALCULATED';
+ $('copyBtn').disabled=!ready;
+ $('copyStopPrice').disabled ||= !ready;
+ $('copyTargetPrice').disabled ||= !ready;
 }
 function renderModes(now){
  const body=$('modeTable');body.replaceChildren();
  for(const mode of Object.keys(MODES)){
-  const fraction=state.modeFractions[mode],r=sizePosition(params(fraction,now));
+  const fraction=state.modeFractions[mode],r=sizePosition(params(fraction,now,mode));
   const tr=document.createElement('tr');if(mode===state.mode)tr.className='row-highlight';
   const label=r.status==='BLOCKED'?'NO SIZE':r.planOnly?'PLAN ONLY':r.status==='VERIFY'?'VERIFY':'SIZED';
   const style=r.status==='BLOCKED'?'bad-text':r.status==='CALCULATED'?'good-text':'';
@@ -495,15 +500,22 @@ function refresh(){
 function updateAccount(event){
  const account=selectedAccount();
  for(const key of ['equity','reserve']) account[key]=inputNumber(key);
+ account.committedRisk=optionalNumber('committedRisk');
  account.floor=isPhidiasContest()?getAccountFloor(account):inputNumber('floor');
  account.maxQuantity=optionalNumber('maxQuantity');
  if(event.target.id==='dailyRemaining') account.dailyRemaining=optionalNumber('dailyRemaining');
- account.verified=$('accountVerified').checked;
  account.noDailyLimit=$('noDailyLimit').checked;
+ account.verified=event.target.id==='accountVerified'&&$('accountVerified').checked;
+ if(account.verified)account.verification={at:Date.now(),snapshot:accountRiskSnapshot(account),costs:executionCostSnapshot(params())};
+ else {delete account.verification;$('accountVerified').checked=false;}
  $('dailyRemaining').disabled=account.noDailyLimit;
  save();refresh();
 }
+function invalidateAccountCheck(){
+ const account=selectedAccount();account.verified=false;delete account.verification;$('accountVerified').checked=false;
+}
 function updateCommission(){
+ invalidateAccountCheck();
  const account=selectedAccount(),instrument=selectedInstrument();
  account.commissions??={};
  account.commissions[instrument.id]=$('feePerUnit').value;
@@ -520,6 +532,7 @@ function updateSpec(event){
   $('lookupStatus').hidden=true;
  }
  s[fields[field]]=optionalNumber(field);
+ delete s.verification;
  if(!conversionOnly){
   s.verified=false;
   delete s.lookupAt;
@@ -528,7 +541,7 @@ function updateSpec(event){
  }
  $('specVerified').checked=Boolean(s.verified && (contractLookupCurrent(s.lookupAt)));
  $('specVerified').disabled=s.platform==='hyperliquid' || Boolean(s.lookupAt);
- $('manualSpecConfirmation').hidden=$('specVerified').disabled || Boolean(s.sourceUrl && s.verified);
+ $('manualSpecConfirmation').hidden=$('specVerified').disabled;
  $('specSource').textContent=`${s.source} · ${s.symbol}`;
  save();refresh();
 }
@@ -581,7 +594,7 @@ function init(){
  });
  $('instrumentSelect').addEventListener('change',()=>selectInstrument($('instrumentSelect').value));
  for(const mode of Object.keys(MODES))$('mode-'+mode).addEventListener('click',()=>setMode(mode));
- for(const k of ['equity','floor','reserve','dailyRemaining','maxQuantity'])$(k).addEventListener('input',updateAccount);
+ for(const k of ['equity','floor','reserve','committedRisk','dailyRemaining','maxQuantity'])$(k).addEventListener('input',updateAccount);
  $('accountVerified').addEventListener('change',updateAccount);
  $('noDailyLimit').addEventListener('change',updateAccount);
  $('dailyRemaining').addEventListener('focus',()=>{
@@ -610,7 +623,7 @@ function init(){
  });
  $('stopInput').addEventListener('input',refresh);
  for(const id of ['assumedMove','plannedQuantity','rr','stressTicks'])$(id).addEventListener('input',refresh);
- for(const id of ['slippageTicks','spreadTicks'])$(id).addEventListener('input',refresh);
+ for(const id of ['slippageTicks','spreadTicks'])$(id).addEventListener('input',()=>{invalidateAccountCheck();save();refresh();});
  $('feePerUnit').addEventListener('input',updateCommission);
  $('applyPublishedFee').addEventListener('click',()=>{
   const {publishedFee}=accountReferences(selectedAccount(),selectedInstrument());
@@ -620,7 +633,7 @@ function init(){
  });
  for(const id of ['tickSize','pointValue','conversion','pipSize','qtyStep','minQty','minNotional'])$(id).addEventListener('input',updateSpec);
  $('lookupSpec').addEventListener('click',lookupSpec);
- $('specVerified').addEventListener('change',()=>{selectedInstrument().verified=$('specVerified').checked;save();refresh();});
+ $('specVerified').addEventListener('change',()=>{const s=selectedInstrument();s.verified=$('specVerified').checked;if(s.verified)s.verification={at:Date.now(),snapshot:instrumentRiskSnapshot(s)};else delete s.verification;save();refresh();});
  $('addAccountBtn').addEventListener('click',()=>{
   if($('newAccountPanel').hidden) openAccountPanel(false);
   else $('newAccountPanel').hidden=true;
@@ -648,7 +661,7 @@ function init(){
  $('copyTargetPrice').addEventListener('click',()=>copyExitPrice('targetPrice','Take-profit'));
  $('copyBtn').addEventListener('click',async()=>{
   if(isPhidiasContest()) refresh();
-  const r=currentResult;if(!r||r.status!=='CALCULATED')return;
+  const r=currentResult;if(!executionCopyAllowed(r,{pending:Boolean(specRequest||quoteRequest)}))return;
   const a=selectedAccount(),s=selectedInstrument();
   const plan=`CHICKEN MAN — RISK DESK\nACCOUNT: ${a.name}\nINSTRUMENT: ${s.symbol}\nSIDE: ${state.side.toUpperCase()}\nMODE: ${MODES[state.mode].label} (${pct(state.modeFractions[state.mode])} of usable drawdown)\nEQUITY: ${usd(a.equity)} | FLOOR: ${usd(getAccountFloor(a))} | RISK BUDGET: ${usd(r.budget)}\nENTRY: ${fmt(r.entry,10)}\nSTOP: ${fmt(r.stop,10)} (${r.stopMode==='auto'?'suggested':r.stopMode==='budget'?'drawdown budget':'manual'}) | TARGET: ${fmt(r.target,10)} (${r.targetMode==='auto'?'suggested':r.targetMode==='budget'?'drawdown budget':'stop distance'})\nORDER QUANTITY: ${fmt(r.quantity,10)} ${s.unit}\nMODELED LOSS: ${usd(r.risk)} | TARGET NET: ${usd(r.expectedReward)} | STRESS LOSS: ${usd(r.stressRisk)}\nModeled remaining floor buffer: ${usd(r.reservePostStop)}\nExecution estimates included. Not broker authorization. Stops may slip. Live rules must be checked.`;
   try{await navigator.clipboard.writeText(plan);$('copyBtn').textContent='Copied ✓';setTimeout(()=>{$('copyBtn').innerHTML='Copy position plan <span>↗</span>';},1800);}catch{const old=$('copyBtn').textContent;$('copyBtn').textContent='Clipboard unavailable — use HTTPS';setTimeout(()=>{$('copyBtn').textContent=old;},1800);}
@@ -659,7 +672,8 @@ function init(){
  window.setInterval(()=>{
   const now=Date.now();
   const contest=getContestStatus(PHIDIAS_ADVENT_2026.id,now);
-  if(contestStatusKey(contest,now)===displayedContestStatus) return;
+  if(currentResult?.copyVerified && now>=currentResult.copyUntil){refresh();return;}
+   if(contestStatusKey(contest,now)===displayedContestStatus) return;
   if(isPhidiasContest()) refresh();
   else renderContest(contest,now);
  },1000);
