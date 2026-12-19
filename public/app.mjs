@@ -376,7 +376,7 @@ function exitInputs(){
  });
 }
 function params(fraction=state.modeFractions[state.mode],now=Date.now(),mode=state.mode){
- return {account:selectedAccount(),instrument:selectedInstrument(),side:state.side,entry:quoteRequest||specRequest?NaN:inputNumber('entry'),...exitInputs(),slippageTicks:inputNumber('slippageTicks'),spreadTicks:inputNumber('spreadTicks'),feePerUnit:inputNumber('feePerUnit'),stressExtraTicks:inputNumber('stressTicks'),riskFraction:fraction,now,paperOnly:mode==='lotteryMid'||mode==='lottery'};
+ return {account:selectedAccount(),instrument:selectedInstrument(),side:state.side,entry:quoteRequest||specRequest?NaN:inputNumber('entry'),...exitInputs(),slippageTicks:inputNumber('slippageTicks'),spreadTicks:inputNumber('spreadTicks'),feePerUnit:inputNumber('feePerUnit'),stressExtraTicks:inputNumber('stressTicks'),riskFraction:fraction,now,enforceSetupCap:true,paperOnly:mode==='lotteryMid'||mode==='lottery'};
 }
 function renderSummary(r){
  const a=selectedAccount(),h=getHeadroom(a);

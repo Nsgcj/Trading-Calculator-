@@ -23,7 +23,7 @@ export function allocation(input = {}) {
   const preset = input.tier==='standard' ? {key:'standard',initial:12} : RISK_TIERS.find(tier => tier.key === input.tier);
   if (input.tier && input.tier !== 'custom' && !preset) return {issue:'Choose a valid risk tier.'};
   if (!preset && percent === undefined && dollars === undefined) return {issue:'Choose a risk tier or enter a custom percentage or dollar cap.'};
-  const fraction=Math.min(MAX_EXECUTION_RISK_FRACTION, preset ? preset.initial/100 : 1, percent === undefined ? 1 : percent/100);
+  const fraction=Math.min(input.enforceSetupCap===true ? MAX_EXECUTION_RISK_FRACTION : 1, preset ? preset.initial/100 : 1, percent === undefined ? 1 : percent/100);
   const account={equity, floor:equity-room, reserve, committedRisk, dailyRemaining:daily, noDailyLimit:input.noDailyLimit===true && daily===undefined, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, platform:input.platform, verified:false};
   if (Number.isFinite(input.verifiedAt)) {
     account.verified=true;
@@ -46,7 +46,7 @@ export function compareNativeRisk(input, levels, instrument, costs) {
   const type=nativeOrderType(instrument);
   if (!type) return {cap:budget.cap,issue:'Choose a comparison instrument.'};
   // The comparison shares only the effective loss ceiling, never the first order's quantity or margin limits.
-  return planSize({type,equity:budget.account.equity,room:budget.account.equity-budget.account.floor,reserve:budget.account.reserve,committedRisk:budget.account.committedRisk,daily:budget.account.dailyRemaining,dollars:budget.cap},levels,instrument,costs);
+  return planSize({type,equity:budget.account.equity,room:budget.account.equity-budget.account.floor,...(input.enforceSetupCap===true?{enforceSetupCap:true,reserve:budget.account.reserve,committedRisk:budget.account.committedRisk,daily:budget.account.dailyRemaining}:{}),dollars:budget.cap},levels,instrument,costs);
 }
 
 export function planSize(input, levels = {}, instrument, costs = {}) {
@@ -93,7 +93,7 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
     ? freeMargin/marginPerUnit : undefined;
   if (Number.isFinite(marginQuantityLimit)) account.maxQuantity=Math.min(account.maxQuantity??Infinity,marginQuantityLimit);
   const result=sizePosition({
-    ...costs,account,instrument,side,riskFraction:model.fraction,dollarCap:model.cap,
+    ...costs,account,instrument,side,riskFraction:model.fraction,dollarCap:model.cap,enforceSetupCap:input.enforceSetupCap===true,
     entry,stopMode:'price',stopInput:stop,targetMode:'none',strictFloor:true,
   });
   // Do not overstate the reward for targets between the venue's allowed price levels.

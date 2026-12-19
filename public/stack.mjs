@@ -51,7 +51,7 @@ function prepareRow(row, side) {
   const riskInputs = { equity: sizingEquity, floor, reserve, dailyRemaining };
   const headroom = getHeadroom(riskInputs);
   const fraction=number(row?.riskFraction);
-  const riskBudget = getRiskBudget(riskInputs, fraction>=0 && fraction<=1 ? Math.min(fraction,MAX_EXECUTION_RISK_FRACTION) : fraction);
+  const riskBudget = getRiskBudget(riskInputs, row?.enforceSetupCap===true && fraction>=0 && fraction<=1 ? Math.min(fraction,MAX_EXECUTION_RISK_FRACTION) : fraction);
   if (!headroom || riskBudget === null) errors.push('Enter valid marked and closed equity, account floor, reserve, risk mode and optional daily cap.');
   const maxQuantity = optionalNumber(row?.maxQuantity);
   if (maxQuantity !== null && !nonnegative(maxQuantity)) errors.push('Enter a valid total account quantity cap.');

@@ -363,7 +363,7 @@ export function sizePosition(p) {
   if (p.paperOnly===true) warnings.push('Paper scenario only. Order quantities and plans cannot be copied.');
   const requestedBudget=getRiskBudget(a,riskFraction,p.usableDrawdownLimit);
   const executionBudget=getRiskBudget(a,MAX_EXECUTION_RISK_FRACTION);
-  const accountBudget=requestedBudget===null || planOnly || executionBudget===null
+  const accountBudget=requestedBudget===null || planOnly || p.enforceSetupCap!==true || executionBudget===null
     ? requestedBudget : Math.min(requestedBudget,executionBudget);
   if (accountBudget!==null && accountBudget < requestedBudget) warnings.push('Execution sizing is capped at 15% of usable drawdown, including costs.');
   const dollarCap=p.dollarCap===undefined?undefined:numeric(p.dollarCap);
@@ -554,7 +554,8 @@ export function sizePosition(p) {
   const verified=Boolean(a.verified && specCurrent && !differentPlatform && !planOnly);
   const costConfirmed = a.verification?.costs === executionCostSnapshot({slippageTicks:slip,spreadTicks:spread,feePerUnit:fees});
   const copyVerified = verified && verifiedAccountAt(a,now) && verifiedInstrumentAt(s,now) && costConfirmed
-    && !distanceOnly && !autoStop && !noStop && !budgetStop;
+    && !distanceOnly && !autoStop && !noStop && !budgetStop && executionBudget!==null
+    && compare(modeledLoss,decimal(executionBudget))<=0;
   if (verified && !copyVerified && !distanceOnly) warnings.push('Planning only for copy: confirm the current account, aggregate working/open risk, contract spec and costs, and use a structural stop.');
   const copyUntil=copyVerified ? Math.min(a.verification.at+ACCOUNT_VERIFICATION_MS,s.verification.at+SPEC_VERIFICATION_MS) : null;
   return {
