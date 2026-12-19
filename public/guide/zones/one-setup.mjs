@@ -1,4 +1,4 @@
-import {RISK_TIERS,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
+import {RISK_TIERS, MAX_EXECUTION_RISK_FRACTION,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
 import {mergeVestAccounts,readVestRoster} from '../../vest-accounts.mjs';
 import {getContestInstrumentLimit,PHIDIAS_ADVENT_2026} from '../../contests.mjs';
 
@@ -35,9 +35,11 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
  const effective=Number.isFinite(savedBudget)?Math.min(savedBudget,manualDraw?userDraw:savedBudget):null;
  const tier=RISK_TIERS.find(item=>item.key===riskTier);
  const tierBudget=tier&&Number.isFinite(effective) ? getRiskBudget(account,tier.initial/100,manualDraw?userDraw:undefined) : null;
- const cap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
+ const profileMax=getRiskBudget(account,MAX_EXECUTION_RISK_FRACTION,manualDraw?userDraw:undefined);
+ const requestedCap=Number.isFinite(effective)&&(!manualDraw||userDraw>=0)
   ?manualRisk?(Number.isFinite(userRisk)&&userRisk>=0?cents(Math.min(effective,userRisk,tierBudget??Infinity)):null)
    :tierBudget!==null?cents(tierBudget):Number.isInteger(n)&&n>=1&&n<=50?cents(effective/n):null:null;
+ const cap=requestedCap===null||profileMax===null?null:cents(Math.min(requestedCap,profileMax));
  const count=zones.length+(anchored?0:1);
  const base={drawdown:draw?.raw??null,available:effective,cap,perZone:cap===null||!count?null:cents(cap/count),count};
  if(!draw)return {...base,next:'Set remaining drawdown for this account.'};
