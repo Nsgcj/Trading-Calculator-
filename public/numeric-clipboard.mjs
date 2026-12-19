@@ -9,7 +9,8 @@ export function parseClipboardNumber(text) {
   return clean.replace(/^(-?)\./u, '$10.');
 }
 
-export function setNumericCopyValue(element, value) {
+export function setNumericCopyValue(element, value, {until=null}={}) {
+  if(Number.isFinite(until)) element.dataset.copyUntil=String(until); else delete element.dataset.copyUntil;
   const clean = parseClipboardNumber(value === null || value === undefined ? '' : String(value));
   if (clean === null) delete element.dataset.copyValue;
   else element.dataset.copyValue = clean;
@@ -77,6 +78,7 @@ export function installNumericClipboard(root = document) {
     if (!button || button.disabled) return;
     if (button.dataset.numberCopy !== undefined) {
       const output = outputFor(button);
+      if(output?.dataset.copyUntil && Date.now()>=Number(output.dataset.copyUntil)){say('Verification expired. Confirm the current inputs before copying.');return;}
       const value = parseClipboardNumber(output?.dataset.copyValue ?? output?.textContent ?? '');
       if (value === null) return;
       try {
