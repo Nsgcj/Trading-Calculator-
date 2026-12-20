@@ -1,4 +1,5 @@
-import {planCampaign,planBatch} from './model.mjs';
+import {planCampaign,planBatch,campaignBudget} from './model.mjs';
+import {checkActualFill,projectFills,rankNextCandidates} from './fills.mjs';
 const by=id=>document.getElementById(id);
 const form=by('campaign'), read=by('readout'), record=by('record'), saved=by('saved');
 const mode=by('planMode'), zonePanel=by('zonePanel'), zoneGrid=by('zoneRows'), modeNote=by('modeNote');
@@ -8,6 +9,7 @@ const schemas=[
  ['Campaign and verification',[
  ['id','Campaign ID (venue, symbol, account alias and idea)','text',null,'Use the same ID for all adds in this idea. No account numbers.'],
  ['side','Direction','select',['long','short']],
+ ['swingScale','Swing scale-in rule: 2% of verified usable drawdown maximum per first entry or add','checkbox'],
  ['parentTF','Higher setup timeframe','select',['1H','2H','3H','4H','6H','8H','12H','1D','1W'],null,'4H'],
  ['reviewTime','Current review time','text',null,utc],
  ['cutoffTime','Plan cutoff (optional)','text',null,utc],['cutoffSource','Approved cutoff source or manual reason (if set)','text'],
@@ -19,11 +21,13 @@ const schemas=[
  ['capPct','Setup cap (% of usable drawdown; max 15)','number',null,'Existing starting guide: 10–12%; 15% absolute ceiling.','10'],
  ['manualCap','Smaller manual dollar cap (optional)','number'],
  ['realizedLoss','Cumulative realized losses ($)','number',null,'Add loss amounts from closed legs. Do not subtract realized gains.','0'],
- ['openRisk','Open legs: total modeled loss to their stops ($)','number',null,'Include expected fees and slippage.','0'],
+ ['openRisk','Open legs: total modeled loss to their stops ($)','number',null,'Exclude fills recorded below. Include expected fees and slippage.','0'],
  ['workingRisk','Working or reserved legs: modeled loss if filled ($)','number',null,'Exclude candidates already reserved on this page. Include expected fees and slippage.','0']]],
  ['Fresh entry trigger',[
  ['localTF','Lower setup timeframe','select',timeframes],
- ['triggerTF','Separate trigger timeframe','select',timeframes],
+ ['triggerTF','Separate trigger timeframe','select',['1m','3m','5m','10m','15m','30m','45m','1H','2H','3H','4H','6H','8H','12H','1D','1W']],
+ ['triggerPlaybook','Approved swing playbook for owning-timeframe trigger (if applicable)','text'],
+ ['ownerTriggerApproved','The named approved swing playbook allows this owning-timeframe closed trigger','checkbox'],
  ['eventId','Trigger event ID','text',null,'Give the same underlying move the same ID even if 5m and 15m both flag it.'],
  ['triggerFrom','Trigger candle opens','text',null,utc],['triggerTime','Trigger candle closes','text',null,utc],
  ['freshTrigger','Separate close-based trigger confirmed; no unconfirmed add','checkbox'],
@@ -54,7 +58,7 @@ function control([id,label,type,options,hint,dflt]){
  if(hint){const s=document.createElement('small');s.textContent=hint;wrap.append(s);}
  return wrap;
 }
-const sequentialFields=new Set(['localFailed','triggerTF','eventId','triggerFrom','triggerTime','freshTrigger','idea','entry','localEdge','localStop','localTarget','setupAtr','localMultiple']);
+const sequentialFields=new Set(['localFailed','triggerTF','eventId','triggerFrom','triggerTime','freshTrigger','triggerPlaybook','ownerTriggerApproved','idea','entry','localEdge','localStop','localTarget','setupAtr','localMultiple']);
 const sequentialBlocks=[];
 for(const [name,fields] of schemas){
  const fs=document.createElement('fieldset'),legend=document.createElement('legend'), grid=document.createElement('div');
@@ -101,6 +105,7 @@ function showMode(){
 }
 by('zoneCount').addEventListener('input',setRows);setRows();
 const pageHistory=new Map();
+const actualBooks=new Map();
 const historyKey=id=>id.trim().toLowerCase();
 const stored=id=>pageHistory.get(historyKey(id))||[];
 function manual(raw) {return raw.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [id,from,time,...extra]=x.split('|').map(v=>v.trim());return extra.length?{}:{id,from,time};});}
@@ -108,12 +113,19 @@ const fmt=x=>new Intl.NumberFormat('en-US',{maximumSignificantDigits:13}).format
 const usd=x=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(x);
 const line=(container,label,value)=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=label+' ';p.append(b,document.createTextNode(value));container.append(p);};
 let pending=null;
-function inputData(){
+function inputData(forFill=false){
  const data=Object.fromEntries(new FormData(form));for(const el of form.querySelectorAll('input[type=checkbox]'))data[el.id]=el.checked;
- if(mode.value!=='batch'&&!data.idea?.trim())return {error:'Name the candidate entry before calculating.'};
+ if(!forFill&&mode.value!=='batch'&&!data.idea?.trim())return {error:'Name the candidate entry before calculating.'};
  if(!data.id?.trim())return {error:'Enter a campaign ID before calculating.'};
  const previous=stored(data.id);if(!Array.isArray(previous))return {error:'The saved trigger history could not be read. Check the entered trigger history before using this planner.'};
- return {...data,previousTriggers:[...previous,...manual(data.priorLog||'')]};
+ const book=actualBooks.get(historyKey(data.id));
+ const base=campaignBudget({...data,previousTriggers:previous,ledgerPolicy:book?.policy,ledgerDrawBasis:book?.drawBasis});
+ const ledger=projectFills(previous,book?.fills??[],book?.cap??null,base.perEntryMax);
+ if(book?.fills?.some(r=>r.side!==data.side))ledger.problems.push('Recorded fills are in the original campaign direction. Use a different campaign ID for a different idea.');
+ return {...data,ledger,actualOpenRisk:ledger.actualOpenRisk,ledgerCap:ledger.baseCap??undefined,ledgerPolicy:book?.policy,ledgerDrawBasis:book?.drawBasis,
+  fillBookHold:ledger.problems.length>0,actualOnlyRunner:!!book?.fills.length&&book.fills.every(row=>row.legs.local.qty===0),
+  protectedActualRunnerStop:book?.fills.reduce((stop,row)=>row.legs.runner.qty>0?(stop==null?row.legs.runner.stop:data.side==='long'?Math.max(stop,row.legs.runner.stop):Math.min(stop,row.legs.runner.stop)):stop,null),
+  previousTriggers:[...ledger.rows,...manual(data.priorLog||'')]};
 }
 const lockNames=['id','side','parentTF','parentLow','parentHigh','parentEdge','parentStop','parentTarget','localTF','entry','localEdge','localStop','localTarget','tick','qtyStep','minQty','pointUsd','unitCosts','partialPct'];
 function stageRow(data,row,i) {
@@ -124,8 +136,9 @@ function stageRow(data,row,i) {
  by('localMultiple').value='';
  for(const key of ['eventId','triggerFrom','triggerTime','triggerTF'])by(key).value='';
  by('freshTrigger').checked=false;
+ by('triggerPlaybook').value='';by('ownerTriggerApproved').checked=false;
  by('localFailed').checked=false;
- staged={allowance:row.allowance,qtyCap:row.qtyCap,used:false,lock:Object.fromEntries(lockNames.map(k=>[k,by(k).value]))};
+ staged={zoneLow:row.low,zoneHigh:row.high,swingScale:by('swingScale').checked,allowance:row.allowance,qtyCap:row.qtyCap,used:false,lock:Object.fromEntries(lockNames.map(k=>[k,by(k).value]))};
  mode.value='confirmed';showMode();record.hidden=true;pending=null;
  read.replaceChildren('Candidate loaded. Enter its fresh, separate trigger before calculating a reserve.');
  by('eventId').focus();
@@ -133,8 +146,9 @@ function stageRow(data,row,i) {
 function renderBatch(data){
  const out=data.error?{state:'WAIT',reason:data.error}:planBatch(data,rowData());
  pending=null;record.hidden=true;read.replaceChildren();line(read,out.state+' ·',out.reason);
- if(out.budget){const b=out.budget;line(read,'Campaign cap',usd(b.cap)+' · New risk room '+usd(b.room));line(read,'Already charged',usd(b.realized)+' realized loss / '+usd(b.open)+' open / '+usd(b.working)+' working / '+usd(b.planned)+' reserved');}
+ if(out.budget){const b=out.budget;line(read,'Campaign cap',usd(b.cap)+' · New risk room '+usd(b.room));if(b.perEntryMax!==null)line(read,'Swing maximum per entry',usd(b.perEntryMax)+' (2% of '+usd(b.drawBasis)+' usable drawdown)');line(read,'Already charged',usd(b.realized)+' realized loss / '+usd(b.open)+' open / '+usd(b.working)+' working / '+usd(b.planned)+' reserved');}
  if(out.state!=='PREVIEW')return out;
+ renderActual(data,out);
  line(read,'New zones',usd(out.newRisk)+' modeled stop loss if all newly planned legs fill, including '+usd(out.newFees)+' fees and slippage');
  line(read,'All-fill exposure',usd(out.allFillStops)+' open, working, reserved and newly planned stop risk. With realized losses: '+usd(out.capCharge)+' of '+usd(out.budget.cap)+' campaign cap.');
  line(read,'Unused room stays unassigned',usd(out.unusedAssignedRisk+out.unassignedRoom)+' after sizing; no silent transfer to other rows.');
@@ -158,12 +172,13 @@ function renderBatch(data){
 }
 function render(data){
  if(mode.value==='batch')return renderBatch(data);
- if(!data.error&&staged&&(staged.used||lockNames.some(k=>by(k).value!==staged.lock[k])))data={error:staged.used?
+ if(!data.error&&staged&&(staged.used||staged.swingScale!==by('swingScale').checked||lockNames.some(k=>by(k).value!==staged.lock[k])))data={error:staged.used?
   'This batch candidate was reserved. Return to batch to preview another candidate.':'A staged price, timeframe or sizing input changed. Return to batch and re-preview before reserving.'};
  const out=data.error?{state:'WAIT',reason:data.error}:planCampaign(data,staged); pending=out.state==='PLAN'?data:null; record.hidden=!pending;
  read.replaceChildren();line(read,out.state+' ·',out.reason);
- if(out.budget){const q=out.budget;line(read,'Campaign cap',usd(q.cap)+' · Remaining '+usd(q.room));line(read,'Already charged',usd(q.realized)+' realized loss / '+usd(q.open)+' open / '+usd(q.working)+' working / '+usd(q.planned)+' reserved on this page');}
+ if(out.budget){const q=out.budget;line(read,'Campaign cap',usd(q.cap)+' · Remaining '+usd(q.room));if(q.perEntryMax!==null)line(read,'Swing maximum per entry',usd(q.perEntryMax)+' (2% of '+usd(q.drawBasis)+' usable drawdown)');line(read,'Already charged',usd(q.realized)+' realized loss / '+usd(q.open)+' open / '+usd(q.working)+' working / '+usd(q.planned)+' reserved on this page');}
  for(const row of data.previousTriggers??[])if(Number.isFinite(row.reserve))line(read,'Reserved candidate',row.label+' @ '+fmt(row.entry)+' · '+usd(row.reserve)+' modeled risk if filled');
+ renderActual(data);
  if(!pending)return out;
  const cols=document.createElement('div');cols.className='result-grid';read.append(cols);
  for(const [title,part] of [['Local partial',out.local],[out.parentTF+' runner',out.runner]]){
@@ -181,7 +196,7 @@ function render(data){
  }
  return out;
 }
-form.addEventListener('input',()=>{pending=null;record.hidden=true;read.replaceChildren('Inputs changed. Recalculate before using the plan.');});
+form.addEventListener('input',()=>{pending=null;record.hidden=true;read.replaceChildren('Inputs changed. Recalculate before using the plan.');if(by('actualReadout').textContent)by('actualReadout').replaceChildren('Inputs changed. Recalculate to refresh the post-fill view.');});
 mode.addEventListener('change',()=>{showMode();pending=null;record.hidden=true;read.replaceChildren('Choose your next calculation.');});
 by('clearStage').addEventListener('click',()=>{staged=null;showMode();pending=null;record.hidden=true;read.replaceChildren('Batch guard cleared. Enter a new independently confirmed plan.');});
 showMode();
@@ -192,9 +207,88 @@ record.addEventListener('click',()=>{
  try{
   const key=historyKey(data.id), rows=stored(data.id); if(!rows)throw Error();
   if(staged)staged.used=true;
-  rows.push({id:data.eventId,from:data.triggerFrom,time:data.triggerTime,reserve:out.totalRisk,cap:out.budget.cap,parentStop:out.runner.stop,parentLow:Number(data.parentLow),parentHigh:Number(data.parentHigh),parentTF:out.parentTF,side:data.side,label:data.idea,entry:Number(data.entry)});pageHistory.set(key,rows);
+  rows.push({id:data.eventId,from:data.triggerFrom,time:data.triggerTime,reserve:out.totalRisk,zoneLow:staged?.zoneLow,zoneHigh:staged?.zoneHigh,allowance:Math.min(staged?.allowance??out.totalRisk,out.budget.perEntryMax??Infinity),cap:out.budget.cap,drawBasis:out.budget.drawBasis,policy:out.budget.policy,parts:{local:out.local,runner:out.runner},pointUsd:Number(data.pointUsd),
+   tick:Number(data.tick),step:Number(data.qtyStep),unitCosts:Number(data.unitCosts),parentTarget:out.runner.target,expiresAt:out.expiresAt,parentStop:out.runner.stop,parentLow:Number(data.parentLow),parentHigh:Number(data.parentHigh),parentTF:out.parentTF,side:data.side,label:data.idea,entry:Number(data.entry)});pageHistory.set(key,rows);
   saved.textContent='Candidate and risk reserved on this page only. It is not a fill. Plan the next entry under the same campaign ID to include its shared risk; don’t also count this page reserve in the manual working field.';
-  render(inputData());pending=null;record.hidden=true;
+  render(inputData());refreshFillSources();pending=null;record.hidden=true;
  }catch{saved.textContent='Could not reserve this trigger. Do not reuse it; record it in the manual trigger log before planning again.';}
 });
+
+// Manual post-fill ledger. This panel is outside the planning form and never submits anywhere.
+const actualPanel=by('actualFields'), actualRead=by('actualReadout'), actualStatus=by('actualStatus');
+const actualFields=[
+ ['haveEntered','Have you entered? Show actual fill details','checkbox'],
+ ['actualReserve','Matching reservation (optional)','select',[]],
+ ['actualSource','Original source zone or candidate label','text'],
+ ['actualFillId','Unique actual fill ID or personal log reference','text'],
+ ['actualPrice','Exact actual fill price','number'],
+ ['actualTime','Actual fill timestamp with offset','text',null,utc],
+ ['actualLocal','Actual local-part quantity (0 if none)','number',null,null,'0'],
+ ['actualRunner','Actual runner quantity (1 for a whole-contract runner)','number',null,null,'0'],
+ ['actualLocalStop','Verified original local hard stop (required if local filled)','number'],
+ ['actualRunnerStop','Verified original runner hard stop (required if runner filled)','number'],
+ ['actualCost','Modeled round-trip fees and slippage per filled unit ($)','number'],
+ ['actualWorking','Unfilled remainder of matching reservation is still working?','select',['yes','no'], 'A canceled or fully filled remainder releases its unused modeled risk. This does not cancel any order.'],
+ ['actualVerified','I checked the actual price, quantities, original hard stops and cost','checkbox'],
+];
+const gate=control(actualFields[0]);by('actualGate').append(gate);
+for(const item of actualFields.slice(1))actualPanel.append(control(item));
+by('haveEntered').addEventListener('change',()=>{actualPanel.hidden=!by('haveEntered').checked;by('recordActual').hidden=actualPanel.hidden;refreshFillSources();});
+function refreshFillSources(){
+ const id=by('id').value, options=by('actualReserve'), prev=options.value;
+ options.replaceChildren();
+ const base=document.createElement('option');base.value='';base.textContent='No reservation / manually entered';options.append(base);
+ for(const row of stored(id)){
+  const o=document.createElement('option');o.value=row.id;o.textContent=row.label+' · '+fmt(row.entry);options.append(o);
+ }
+ if(stored(id).some(r=>r.id===prev))options.value=prev;
+}
+by('actualReserve').addEventListener('change',()=>{
+ const r=stored(by('id').value).find(q=>q.id===by('actualReserve').value);
+ if(!r)return;
+ by('actualSource').value=r.label;
+ by('actualLocalStop').value=r.parts?.local?.stop??'';
+ by('actualRunnerStop').value=r.parts?.runner?.stop??'';
+ by('actualCost').value=r.unitCosts??'';
+});
+by('id').addEventListener('input',()=>{refreshFillSources();actualRead.replaceChildren();actualStatus.textContent='';});
+function renderActual(data,batch=null){
+ actualRead.replaceChildren(); if(data.error||!data.ledger)return;
+ const b=campaignBudget(data);if(b.state)return;
+ if(!(data.ledger.actualQty>0))return;
+ const l=data.ledger, sign=data.side==='long'?1:-1, r=p=>Number(p)>0?fmt(sign*(l.actualAvg-Number(p)))+' points':'Not entered';
+ line(actualRead,'Actual weighted-average entry',fmt(l.actualAvg)+' · '+fmt(l.actualQty)+' locally recorded open units');
+ line(actualRead,'Remaining campaign headroom',usd(b.room)+' · '+usd(b.cap)+' cap; '+usd(b.committed)+' modeled total charged');
+ line(actualRead,'Cost-inclusive risk',usd(b.actualOpen)+' filled on this page / '+usd(b.externalOpen)+' other open / '+usd(b.planned)+' still reserved / '+usd(b.working)+' other working / '+usd(b.realized)+' cumulative realized losses');
+ line(actualRead,'Average distance to parent close invalidation',r(data.parentEdge));line(actualRead,'Average distance to parent hard stop',r(data.parentStop));
+ for(const p of l.problems)line(actualRead,'No increases',p);
+ if(b.committed>b.cap)line(actualRead,'No increases','Actual modeled charges exceed the campaign cap. A better average does not refund risk.');
+ const ranked=rankNextCandidates({input:data,ledger:l,budget:b,batchRows:batch?.rows??[]});
+ line(actualRead,ranked.best?'Best-priced confirmed candidate':'Confirmed candidates',ranked.best?ranked.best.label+' · '+ranked.reason:ranked.reason);
+ if(ranked.bestWatch)line(actualRead,'Best-priced watch (unconfirmed; no add)',ranked.bestWatch.label+' @ '+fmt(ranked.bestWatch.entry)+' · Only if a separate approved trigger confirms.');
+ for(const row of ranked.rows) {
+  const card=document.createElement('section');actualRead.append(card);
+  line(card,row.label,row.status+(Number.isFinite(row.entry)?' at '+fmt(row.entry):''));
+  if(Number.isFinite(row.after)){line(card,'Average if filled',fmt(row.before)+' → '+fmt(row.after));line(card,'Open / all committed risk if filled',usd(row.modeledOpen)+' / '+usd(row.sharedRisk));}
+  if(Number.isFinite(row.incrementalR))line(card,'Incremental cost-aware R to the same higher target',fmt(row.incrementalR)+'R · '+usd(row.incrementalRisk)+' at its stop');
+ }
+}
+by('recordActual').addEventListener('click',()=>{
+ const data=inputData(true);
+ if(data.error){actualStatus.textContent=data.error;return;}
+ const budget=campaignBudget(data);
+ if(budget.state||budget.policyMismatch){actualStatus.textContent=budget.reason??'Use this campaign’s original risk policy before recording another fill.';return;}
+ const key=historyKey(data.id), book=actualBooks.get(key)??{cap:budget.cap,drawBasis:budget.drawBasis,policy:budget.policy,fills:[]};
+ const reservation=stored(data.id).find(r=>r.id===by('actualReserve').value);
+ const value=id=>by(id).value;
+ const hit=checkActualFill({fillId:value('actualFillId'),source:value('actualSource'),price:value('actualPrice'),time:value('actualTime'),localQty:value('actualLocal'),runnerQty:value('actualRunner'),localStop:value('actualLocalStop'),
+  runnerStop:value('actualRunnerStop'),cost:value('actualCost'),working:value('actualWorking'),verified:by('actualVerified').checked},data,reservation,book.fills);
+ if(hit.state!=='RECORDED'){actualStatus.textContent=hit.reason;return;}
+ book.cap=Math.min(book.cap,budget.cap);book.drawBasis=Math.min(book.drawBasis,budget.drawBasis);book.fills.push(hit.fill);actualBooks.set(key,book);
+ actualStatus.textContent='Actual fill recorded on this page. Matching planned risk was replaced, not added again. Refreshing clears these records.';
+ pending=null;record.hidden=true;read.replaceChildren('Actual entry changed the campaign risk. Recalculate planned candidates.');
+ by('actualFillId').value='';by('actualVerified').checked=false;
+ renderActual(inputData(true));
+});
+
 const review=by('reviewTime');review.value=new Date().toISOString();

@@ -12,4 +12,6 @@
 <section id="readout" aria-live="polite" tabindex="-1">Enter the verified setup, risk and trigger details.</section>
 <button type="button" id="record" hidden>Reserve this candidate and its risk</button>
 <p id="saved" role="status"></p>
+<section id="postFill" aria-labelledby="postFillTitle"><h2 id="postFillTitle">Post-fill campaign review</h2><p class="hint">Manually record an exact fill already executed. Do not enter it again under Other open risk. Enter cumulative settled losses in the shared risk budget. Tools do not track your broker, stop, or fill.</p>
+<div id="actualGate"></div><div id="actualFields" class="grid" hidden></div><button id="recordActual" type="button" hidden>Record actual fill and recalculate</button><p id="actualStatus" role="status"></p><div id="actualReadout" aria-live="polite"></div></section>
 <p class="hint">A stop can slip or gap beyond its stop price. Close-based invalidation is a separate rule: monitor the owning timeframe, cancel unfilled adds when invalidated, and do not widen stops or turn a failed local trade into a runner. The app does not monitor or place trades.</p></main></body></html>
