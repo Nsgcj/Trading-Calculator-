@@ -10,8 +10,7 @@ const roundQty=(steps,step)=>Number((steps*step).toPrecision(14));
 const floorCents=x=>Math.floor(x*100+EPS)/100;
 const epoch=x=>typeof x==='string'&&x.trim()&&/(Z|[+-]\d\d:\d\d)$/i.test(x.trim())?Date.parse(x):NaN;
 const eventKey=x=>String(x??'').trim().toLowerCase();
-export function planCampaign(input={}){
-  const {side,localTF,triggerTF}=input, parentTF=input.parentTF||'4H', sign=side==='long'?1:side==='short'?-1:0;
+function readBudget(input){
   const draw=n(input.usableDrawdown), capInput=n(input.capPct), realized=n(input.realizedLoss),
     open=n(input.openRisk), working=n(input.workingRisk);
   if(![draw,realized,open,working].every(nonnegative)||!positive(capInput)||capInput>F*100)
@@ -25,29 +24,43 @@ export function planCampaign(input={}){
   const planned=reserves.reduce((sum,row)=>sum+row.reserve,0);
   const committed=realized+open+working+planned;
   const room=floorCents(Math.max(0,cap-committed));
-  const budget={cap,realized,open,working,planned,room};
+  return {cap,realized,open,working,planned,room};
+}
+export function planCampaign(input={},staged=null){return assessCandidate(input,null,staged);}
+function assessCandidate(input,previewAllowance,staged=null){
+  const {side,localTF,triggerTF}=input, parentTF=input.parentTF||'4H', sign=side==='long'?1:side==='short'?-1:0;
+  const contextBudget=readBudget(input);
+  if(contextBudget.state)return contextBudget;
+  const {planned,open,working}=contextBudget;
+  const reserves=(input.previousTriggers??[]).filter(row=>row.reserve!==undefined);
+  if(staged!==null&&(!nonnegative(staged.allowance)||!positive(staged.qtyCap)))
+    return {state:'WAIT',reason:'Recalculate this candidate in batch allocation first.',budget:contextBudget};
+  const room=Math.min(contextBudget.room,previewAllowance??Infinity,staged?.allowance??Infinity);
+  const budget=contextBudget;
   const no=(reason,state='WAIT')=>({state,reason,budget});
   if(room<=0)return no('The campaign risk budget is exhausted.','SKIP');
   if(!input.parentActive)return no('The original higher-timeframe setup must still be active.');
-  if(!input.freshTrigger)return no('No fresh, separately confirmed entry trigger. Do not add.');
+  if(previewAllowance===null&&!input.freshTrigger)return no('No fresh, separately confirmed entry trigger. Do not add.');
   if(!input.verifiedPlan)return no('Verify the instrument, venue sizes, chart levels, stops, costs, and campaign commitments.');
   if(input.localFailed)return no('A failed local setup cannot become a runner. A new setup needs a fresh trigger.','SKIP');
-  if(!sign||!tfMin[localTF]||!tfMin[parentTF]||tfMin[localTF]>=tfMin[parentTF]||!tfMin[triggerTF]||tfMin[triggerTF]>tfMin[localTF])
+  if(!sign||!tfMin[localTF]||!tfMin[parentTF]||tfMin[localTF]>=tfMin[parentTF]||(previewAllowance===null&&(!tfMin[triggerTF]||tfMin[triggerTF]>tfMin[localTF])))
     return no('Choose long or short, a lower setup timeframe, and a trigger timeframe no higher than the setup.');
   const id=eventKey(input.eventId), time=epoch(input.triggerTime), from=epoch(input.triggerFrom), scan=epoch(input.reviewTime);
-  if(!id||![time,from,scan].every(finite)||from>=time||time>scan||scan-time>tfMin[triggerTF]*60000)
+  if(previewAllowance===null&&(!id||![time,from,scan].every(finite)||from>=time||time>scan||scan-time>tfMin[triggerTF]*60000))
     return no('Record a fresh trigger ID, its bar-open and bar-close times, and review time in ISO 8601 with an explicit offset. Review must be within one trigger bar.');
   const cutoffText=String(input.cutoffTime??'').trim(), cutoff=cutoffText?epoch(cutoffText):null;
   if(cutoffText&&(!finite(cutoff)||!String(input.cutoffSource??'').trim()))return no('Enter a cutoff with explicit time offset and the approved playbook or manual reason.');
+  if(previewAllowance!==null&&cutoff!==null&&!finite(scan))return no('Enter the review time to check the recorded cutoff.');
   if(cutoff!==null&&scan>=cutoff)return no('The recorded plan cutoff has passed.','SKIP');
-  for(const row of (input.previousTriggers??[])){
+  if(previewAllowance===null)for(const row of (input.previousTriggers??[])){
     const oldId=eventKey(row.id), oldFrom=epoch(row.from), oldTime=epoch(row.time);
     if(!oldId||![oldFrom,oldTime].every(finite)||oldFrom>=oldTime||oldTime>scan)return no('Check timestamps and event IDs in the previous-trigger log.');
     if(oldId===id||Math.max(oldFrom,from)<Math.min(oldTime,time)||oldTime===time)
       return no('This trigger was already allocated or overlaps an earlier trigger window. No second allocation.','SKIP');
   }
   const vals=['entry','localEdge','localStop','localTarget','parentEdge','parentStop','parentTarget','tick','minQty','qtyStep','pointUsd','unitCosts','partialPct','sizeLimit'].map(k=>n(input[k]));
-  const [entry,localEdge,localStop,localTarget,parentEdge,parentStop,parentTarget,tick,minQty,step,pointUsd,unitCosts,partialPct,sizeLimit]=vals;
+  const [entry,localEdge,localStop,localTarget,parentEdge,parentStop,parentTarget,tick,minQty,step,pointUsd,unitCosts,partialPct,venueSizeLimit]=vals;
+  const sizeLimit=Math.min(venueSizeLimit,staged?.qtyCap??Infinity);
   if(!vals.slice(0,11).every(positive)||!nonnegative(unitCosts)||!positive(partialPct)||partialPct>=100||!positive(sizeLimit))
     return no('Enter positive structural prices, verified native tick/size limits, dollar point value, and a partial above 0% and below 100%. Enter nonnegative round-trip cost.');
   const parentLow=n(input.parentLow), parentHigh=n(input.parentHigh);
@@ -100,4 +113,57 @@ export function planCampaign(input={}){
     parentTF,actualLocalPct:lq/(lq+rq)*100,actualRunnerPct:rq/(lq+rq)*100,
     atr:positive(a)?{frame:localTF,targetDistanceAtr:Math.abs(localTarget-entry)/a,candidate:positive(lm)?entry+sign*a*lm:null}:null,
     parentAtr:positive(pa)?{frame:parentTF,targetDistanceAtr:Math.abs(parentTarget-entry)/pa,candidate:positive(pm)?entry+sign*pa*pm:null}:null};
+}
+const zoneTypes=new Set(['fvg','ob','liquidity','other']);
+export function planBatch(input={},zones=[]){
+  const budget=readBudget(input);
+  if(budget.state)return budget;
+  if(!Array.isArray(zones)||zones.length<1||zones.length>12)return {state:'WAIT',reason:'Choose 1 to 12 entry zones.',budget};
+  const weights=zones.map(z=>String(z.weight??'').trim()===''?1:n(z.weight));
+  if(weights.some(w=>!nonnegative(w))||!weights.some(positive))
+    return {state:'WAIT',reason:'Use nonnegative relative weights and a positive weight on at least one row.',budget};
+  const maxWeight=Math.max(...weights), normalized=weights.map(w=>w/maxWeight), sum=normalized.reduce((a,w)=>a+w,0);
+  const near=n(input.parentLow), far=n(input.parentHigh), tick=n(input.tick), parentEdge=n(input.parentEdge), parentStop=n(input.parentStop);
+  const batchLimit=n(input.sizeLimit), step=n(input.qtyStep);
+  if(!positive(batchLimit)||!positive(step)||!Number.isSafeInteger(Math.floor(batchLimit/step)))
+    return {state:'WAIT',reason:'Enter the verified combined quantity limit and legal quantity step.',budget};
+  const maxSteps=Math.floor(batchLimit/step+EPS);
+  const prepared=zones.map((z,i)=>{
+    const low=n(z.low),high=n(z.high),entry=n(z.entry), localStop=n(z.localStop), type=String(z.type??'').trim().toLowerCase();
+    const timeframe=String(z.sourceTF??'').trim()||input.localTF;
+    const geometry=positive(low)&&positive(high)&&positive(entry)&&high>=low&&(high>low||type==='liquidity')&&entry>=low&&entry<=high;
+    const allowance=floorCents(budget.room*normalized[i]/sum);
+    const qtyCap=roundQty(Math.floor(maxSteps*normalized[i]/sum+EPS),step);
+    const label=String(z.label??'').trim()||'Zone '+(i+1);
+    const width=high>=low&&positive(low)?high-low:null;
+    const dist=(level)=>positive(entry)&&positive(level)?Math.abs(entry-level):null;
+    const overlapWith=zones.flatMap((o,j)=>i!==j&&geometry&&positive(n(o.low))&&positive(n(o.high))&&n(o.low)<=n(o.high)&&Math.max(low,n(o.low))<=Math.min(high,n(o.high))?[j+1]:[]);
+    return {i,label,type,timeframe,low,high,entry,localStop,parentStop,width,allowance,qtyCap,overlapWith,distances:{invalidation:dist(parentEdge),localStop:dist(localStop),parentStop:dist(parentStop)},z,geometry};
+  });
+  const rows=prepared.map(({z,geometry,...row})=>{
+    const no=(reason,state='WAIT')=>({...row,state,reason,qty:0,localQty:0,runnerQty:0,risk:0,fees:0});
+    if(row.allowance<=0)return no('No assigned risk; this row receives no size.','SKIP');
+    if(!zoneTypes.has(row.type)||!geometry)return no('Enter the type, valid zone low/high and a planned fill inside the zone. Only a liquidity point may have equal bounds.');
+    if(!positive(near)||!positive(far)||near>=far||row.low<near||row.high>far)
+      return no('The entire candidate zone must be inside the higher-timeframe zone.');
+    if(positive(tick)&&[row.low,row.high].some(x=>Math.abs(x/tick-Math.round(x/tick))>1e-6))
+      return no('Use chart bounds aligned with the execution instrument’s price tick.');
+    if(row.qtyCap<=0)return no('This row’s quantity allowance is below one legal increment.','SKIP');
+    const plan=assessCandidate({...input,sizeLimit:row.qtyCap,localTF:row.timeframe,entry:row.entry,localEdge:z.localEdge,localStop:row.localStop,localTarget:z.localTarget,
+      localFailed:z.localFailed===true,setupAtr:z.setupAtr,localMultiple:null,parentMultiple:null},row.allowance);
+    if(plan.state!=='PLAN')return no(plan.reason,plan.state);
+    const qty=Number((plan.local.qty+plan.runner.qty).toPrecision(14));
+    return {...row,state:'PREVIEW',reason:row.overlapWith.length?'Overlaps another row. Confirm a distinct underlying event before any reserve.':'Planning only. Separate fresh trigger still required.',
+      qty,localQty:plan.local.qty,runnerQty:plan.runner.qty,risk:plan.totalRisk,fees:qty*n(input.unitCosts)};
+  });
+  const assigned=rows.reduce((a,r)=>a+r.allowance,0);
+  const newRisk=rows.reduce((a,r)=>a+r.risk,0);
+  const newFees=rows.reduce((a,r)=>a+r.fees,0);
+  const committed=budget.planned+budget.open+budget.working+budget.realized;
+  const newQty=rows.reduce((a,r)=>a+r.qty,0);
+  if (assigned>budget.room+EPS||newRisk>budget.room+EPS||newQty>batchLimit+EPS)
+    return {state:'WAIT',reason:'The candidate allocations exceeded remaining risk. Check the budget and weights.',budget};
+  return {state:'PREVIEW',reason:'Planning only. No candidate was reserved; confirm each independently in the sequential planner.',budget,rows,assigned,newRisk,newFees,newQty,
+    allFillStops:budget.planned+budget.open+budget.working+newRisk,capCharge:committed+newRisk,
+    unusedAssignedRisk:Math.max(0,assigned-newRisk),unassignedRoom:Math.max(0,budget.room-assigned)};
 }

@@ -2,7 +2,13 @@
 <title>Chicken Man | 4H campaign</title><link rel="stylesheet" href="./campaign.css"><script type="module" src="./page.mjs"></script></head>
 <body><main><nav><a href="../">← Zone Planner</a> · <a href="../../../risk.html">Risk Desk</a></nav>
 <h1>4H campaign planner</h1><p>Plan one lower-timeframe partial and a separate 4H runner against the same remaining campaign budget. This is decision support, not an order ticket. Inputs stay on this page and disappear on refresh or close. Keep your own trigger log.</p>
-<form id="campaign" method="dialog"><div id="steps"></div><button type="submit">Calculate plan</button></form>
+<form id="campaign" method="dialog">
+<fieldset><legend>Plan mode</legend><div class="grid">
+<label class="field" for="planMode"><span>Workflow</span><select id="planMode"><option value="batch">Preview multiple entry zones</option><option value="confirmed">Confirm &amp; reserve one entry</option></select></label>
+</div><p id="modeNote" class="hint"></p></fieldset>
+<section id="zonePanel" aria-label="Entry zones"><label class="field" for="zoneCount"><span>How many planned entry zones?</span><input id="zoneCount" type="number" value="3" min="1" max="12" step="1" inputmode="numeric"></label>
+<p class="hint">Enter exact prices from the same execution instrument. The preview gives each row an equal dollar allowance unless you set relative weights. An undersized or invalid row does not pass its allowance to another row.</p><div id="zoneRows"></div></section>
+<div id="steps"></div><button type="submit" id="calculate">Preview allocation</button> <button type="button" id="clearStage" hidden>Start a separate sequential plan</button></form>
 <section id="readout" aria-live="polite" tabindex="-1">Enter the verified setup, risk and trigger details.</section>
 <button type="button" id="record" hidden>Reserve this candidate and its risk</button>
 <p id="saved" role="status"></p>
