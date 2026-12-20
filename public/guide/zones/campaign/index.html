@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chicken Man | 4H campaign</title><link rel="stylesheet" href="./campaign.css"><script type="module" src="./page.mjs"></script></head>
+<body><main><nav><a href="../">← Zone Planner</a> · <a href="../../../risk.html">Risk Desk</a></nav>
+<h1>4H campaign planner</h1><p>Plan one lower-timeframe partial and a separate 4H runner against the same remaining campaign budget. This is decision support, not an order ticket. Inputs stay on this page and disappear on refresh or close. Keep your own trigger log.</p>
+<form id="campaign" method="dialog"><div id="steps"></div><button type="submit">Calculate plan</button></form>
+<section id="readout" aria-live="polite" tabindex="-1">Enter the verified setup, risk and trigger details.</section>
+<button type="button" id="record" hidden>Reserve this candidate and its risk</button>
+<p id="saved" role="status"></p>
+<p class="hint">A stop can slip or gap beyond its stop price. Close-based invalidation is a separate rule: monitor the owning timeframe, cancel unfilled adds when invalidated, and do not widen stops or turn a failed local trade into a runner. The app does not monitor or place trades.</p></main></body></html>
