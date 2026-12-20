@@ -3,6 +3,17 @@
 <body><main><nav><a href="../">← Zone Planner</a> · <a href="../../../risk.html">Risk Desk</a></nav>
 <h1>4H campaign planner</h1><p>Plan one lower-timeframe partial and a separate 4H runner against the same remaining campaign budget. This is decision support, not an order ticket. Inputs stay on this page and disappear on refresh or close. Keep your own trigger log.</p>
 <form id="campaign" method="dialog">
+<fieldset><legend>Account and 2% size check</legend><div class="grid">
+<label class="field"><span>Account type</span><select id="profileType"><option value="">Choose</option><option value="perp">Vest / perpetual</option><option value="prop">Prop futures</option><option value="personal">Personal / live</option></select></label>
+<label class="field"><span>Risk Desk profile</span><select id="profileAccount"></select></label>
+<label class="field"><span>Exact execution instrument</span><select id="profileInstrument"></select></label>
+<label class="field"><span>Manual execution symbol (when no instrument is selected)</span><input id="profileSymbol" type="text" maxlength="60"></label>
+<label class="field"><span>Setup start / entry price</span><input id="profileEntry" type="number" step="any"></label>
+<label class="field"><span>Close-based invalidation</span><input id="profileEdge" type="number" step="any"></label>
+<label class="field"><span>Actual protective stop</span><input id="profileStop" type="number" step="any"></label>
+</div><p class="hint" id="profileNote" aria-live="polite"></p>
+<label class="check"><input type="checkbox" id="profileVerified"> I confirmed current usable drawdown, limits, and exact venue specs (required, expires after 15 minutes)</label>
+<button type="button" id="profilePreview">Calculate 2% size</button><p id="profileResult" aria-live="polite"></p></fieldset>
 <fieldset><legend>Plan mode</legend><div class="grid">
 <label class="field" for="planMode"><span>Workflow</span><select id="planMode"><option value="batch">Preview multiple entry zones</option><option value="confirmed">Confirm &amp; reserve one entry</option></select></label>
 </div><p id="modeNote" class="hint"></p></fieldset>

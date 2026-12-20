@@ -1,3 +1,5 @@
+import {savedProfiles} from '../one-setup.mjs';
+import {accountRoom,profileSpecs,quickCampaignSize,reviewTTL} from './profiles.mjs';
 import {planCampaign,planBatch,campaignBudget} from './model.mjs';
 import {checkActualFill,projectFills,rankNextCandidates} from './fills.mjs';
 const by=id=>document.getElementById(id);
@@ -117,6 +119,16 @@ function inputData(forFill=false){
  const data=Object.fromEntries(new FormData(form));for(const el of form.querySelectorAll('input[type=checkbox]'))data[el.id]=el.checked;
  if(!forFill&&mode.value!=='batch'&&!data.idea?.trim())return {error:'Name the candidate entry before calculating.'};
  if(!data.id?.trim())return {error:'Enter a campaign ID before calculating.'};
+ const profileError=profileBlock(data);if(profileError)return {error:profileError};
+ if(profileType.value){
+  const a=getProfiles().accounts.find(x=>x.id===profileAccount.value);
+  const daily=Number(a?.dailyRemaining);
+  if(!a?.noDailyLimit&&a?.dailyRemaining!=null&&a.dailyRemaining!==''&&Number.isFinite(daily)&&daily>=0){
+   // Daily loss room is a separate guard, not the denominator for the 2% cap.
+   const prior=campaignBudget({...data,previousTriggers:stored(data.id)});
+   if(!prior.state)data.manualCap=Math.min(prior.cap,daily+prior.committed);
+  }
+ }
  const previous=stored(data.id);if(!Array.isArray(previous))return {error:'The saved trigger history could not be read. Check the entered trigger history before using this planner.'};
  const book=actualBooks.get(historyKey(data.id));
  const base=campaignBudget({...data,previousTriggers:previous,ledgerPolicy:book?.policy,ledgerDrawBasis:book?.drawBasis});
@@ -292,3 +304,75 @@ by('recordActual').addEventListener('click',()=>{
 });
 
 const review=by('reviewTime');review.value=new Date().toISOString();
+
+// Profiles only copy snapshots from the existing Risk Desk storage; this page writes no account or fill data.
+const profileType=by('profileType'), profileAccount=by('profileAccount'), profileInstrument=by('profileInstrument');
+const profileVerify=by('profileVerified');
+let verifiedAt=NaN,selectedSpec=null;
+const bindings=new Map();
+const getProfiles=()=>{try{return savedProfiles(globalThis.localStorage);}catch{return savedProfiles(null);}};
+function selectChoices(el,items,label) {
+ el.replaceChildren(new Option(label,''),...items.map(i=>new Option(i.name??i.symbol,i.id)));
+}
+function modeOf(a) {
+ return a.stage==='personal'||a.stage==='live'?'personal':a.platform==='futures'?'prop':
+  ['vest','hyperliquid','perp-custom','binance-linear','bybit-linear'].includes(a.platform)?'perp':null;
+}
+function clearProfileVerification(){
+ verifiedAt=NaN;profileVerify.checked=false;by('verifiedPlan').checked=false;
+ by('profileResult').textContent='';record.hidden=true;pending=null;
+}
+function refreshProfileSpecs(){
+ const data=getProfiles(), a=data.accounts.find(x=>x.id===profileAccount.value);
+ const specs=data.instruments.filter(x=>a?x.platform===a.platform:profileType.value==='prop'?x.platform==='futures':
+  profileType.value==='perp'?['vest','hyperliquid','perp-custom','binance-linear','bybit-linear'].includes(x.platform):true);
+ selectChoices(profileInstrument,specs,'Enter exact specs manually');
+}
+profileType.addEventListener('change',()=>{
+ selectChoices(profileAccount,getProfiles().accounts.filter(a=>!a.contestId&&modeOf(a)===profileType.value),'Manual on this page');
+ profileAccount.dispatchEvent(new Event('change'));
+});
+profileAccount.addEventListener('change',()=>{
+ clearProfileVerification();selectedSpec=null;
+ for(const k of ['usableDrawdown','tick','qtyStep','minQty','pointUsd','sizeLimit','unitCosts'])by(k).value='';
+ const a=getProfiles().accounts.find(x=>x.id===profileAccount.value),room=accountRoom(a);
+ if(Number.isFinite(room))by('usableDrawdown').value=room;
+ by('profileNote').textContent=Number.isFinite(room)?'Copied a saved snapshot, not a live balance. Check it now; enter unrelated commitments and the actual venue ceiling separately.':'No verified saved balance. Enter current usable drawdown and limits manually.';
+ refreshProfileSpecs();
+});
+profileInstrument.addEventListener('change',()=>{
+ clearProfileVerification();
+ selectedSpec=getProfiles().instruments.find(x=>x.id===profileInstrument.value)??null;
+ const spec=profileSpecs(selectedSpec);
+ for(const k of ['tick','qtyStep','minQty','pointUsd','sizeLimit','unitCosts'])by(k).value=spec?.[k]??'';
+ if(!spec)by('profileNote').textContent='No current verified specs for this symbol. Enter and verify the exact native specs manually.';
+});
+profileVerify.addEventListener('change',()=>{verifiedAt=profileVerify.checked?Date.now():NaN;});
+form.addEventListener('input',e=>{
+ if(['usableDrawdown','tick','qtyStep','minQty','pointUsd','unitCosts','sizeLimit','id','profileSymbol'].includes(e.target.id))clearProfileVerification();
+});
+function profileBlock(data){
+ const key=historyKey(data.id), hasRecords=stored(data.id).length>0||actualBooks.has(key);
+ if(!profileType.value)return hasRecords&&bindings.has(key)?'Select this campaign’s original account and execution instrument.':null;
+ if(!profileInstrument.value&&!by('profileSymbol').value.trim())return 'Enter the exact execution symbol for manual specs.';
+ if(!Number.isFinite(verifiedAt)||Date.now()-verifiedAt>=reviewTTL||selectedSpec?.lookupAt&&Date.now()-selectedSpec.lookupAt>=86400000)return 'Reverify current usable drawdown and exact venue specs.';
+ const fingerprint=JSON.stringify([profileType.value,profileAccount.value,profileInstrument.value||by('profileSymbol').value.trim().toUpperCase(),
+  data.tick,data.qtyStep,data.minQty,data.pointUsd]);
+ if(hasRecords&&bindings.get(key)!==fingerprint)return 'This campaign ID has already been used with another account or contract. Use a different ID.';
+ if(!data.error)bindings.set(key,fingerprint);
+ return null;
+}
+by('profilePreview').addEventListener('click',()=>{
+ const data=inputData(true);
+ const result=by('profileResult');
+ if(data.error){result.textContent=data.error;return;}
+ if(!profileType.value){result.textContent='Select an account type first.';return;}
+ const block=profileBlock(data);
+ if(block){result.textContent=block;return;}
+ const out=quickCampaignSize(data,{entry:by('profileEntry').value,edge:by('profileEdge').value,
+  stop:by('profileStop').value,verifiedAt,platform:profileType.value==='prop'?'futures':selectedSpec?.platform,
+  minNotional:Number(selectedSpec?.minNotionalQuote)*Number(selectedSpec?.quoteToUSD)});
+ result.textContent=(out.perEntry==null?'':'2% ceiling '+usd(out.perEntry)+' · available for this entry '+usd(out.budget)+' · ')+
+  (out.reason??(fmt(out.qty)+(out.qty===1&&profileType.value==='prop'?' whole contract; can be planned as a full runner, no fractional split':' native units')+' · modeled loss '+usd(out.loss)+' · planning only; no reservation.'));
+});
+profileType.dispatchEvent(new Event('change'));
