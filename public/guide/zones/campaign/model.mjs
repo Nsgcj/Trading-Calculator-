@@ -12,39 +12,48 @@ const epoch=x=>typeof x==='string'&&x.trim()&&/(Z|[+-]\d\d:\d\d)$/i.test(x.trim(
 const eventKey=x=>String(x??'').trim().toLowerCase();
 function readBudget(input){
   const draw=n(input.usableDrawdown), capInput=n(input.capPct), realized=n(input.realizedLoss),
-    open=n(input.openRisk), working=n(input.workingRisk);
-  if(![draw,realized,open,working].every(nonnegative)||!positive(capInput)||capInput>F*100)
+    externalOpen=n(input.openRisk), actualOpen=n(input.actualOpenRisk??0), working=n(input.workingRisk);
+  const open=externalOpen+actualOpen;
+  if(![draw,realized,externalOpen,actualOpen,working].every(nonnegative)||!positive(capInput)||capInput>F*100)
     return {state:'WAIT',reason:'Enter current usable drawdown, a setup cap above 0% and at most 15%, and nonnegative losses and commitments.'};
   const dollar=n(input.manualCap), useManual=String(input.manualCap??'').trim()!=='';
   if(useManual&&!nonnegative(dollar))return {state:'WAIT',reason:'Enter a nonnegative dollar cap, or leave it blank.'};
   const requestedCap=floorCents(Math.min(draw*capInput/100,useManual?dollar:Infinity));
   const reserves=(input.previousTriggers??[]).filter(row=>row.reserve!==undefined);
   if(!reserves.every(row=>nonnegative(row.reserve)))return {state:'WAIT',reason:'Check the current page’s reserved amounts.'};
-  const cap=Math.min(requestedCap,...reserves.map(row=>nonnegative(row.cap)?row.cap:requestedCap));
+  const policy=input.swingScale===true?'swing':'legacy';
+  const drawBasis=Math.min(draw,nonnegative(input.ledgerDrawBasis)?input.ledgerDrawBasis:draw,...reserves.map(row=>nonnegative(row.drawBasis)?row.drawBasis:draw));
+  const perEntryMax=policy==='swing'?floorCents(drawBasis*0.02):null;
+  const policyMismatch=(input.ledgerPolicy&&input.ledgerPolicy!==policy)||reserves.some(row=>row.policy&&row.policy!==policy);
+  const cap=Math.min(requestedCap,nonnegative(input.ledgerCap)?input.ledgerCap:requestedCap,...reserves.map(row=>nonnegative(row.cap)?row.cap:requestedCap));
   const planned=reserves.reduce((sum,row)=>sum+row.reserve,0);
   const committed=realized+open+working+planned;
   const room=floorCents(Math.max(0,cap-committed));
-  return {cap,realized,open,working,planned,room};
+  return {cap,realized,open,actualOpen,externalOpen,working,planned,room,committed,policy,policyMismatch,drawBasis,perEntryMax};
 }
+export const campaignBudget=readBudget;
 export function planCampaign(input={},staged=null){return assessCandidate(input,null,staged);}
 function assessCandidate(input,previewAllowance,staged=null){
   const {side,localTF,triggerTF}=input, parentTF=input.parentTF||'4H', sign=side==='long'?1:side==='short'?-1:0;
   const contextBudget=readBudget(input);
   if(contextBudget.state)return contextBudget;
-  const {planned,open,working}=contextBudget;
+  const {planned,open,externalOpen,working}=contextBudget;
   const reserves=(input.previousTriggers??[]).filter(row=>row.reserve!==undefined);
   if(staged!==null&&(!nonnegative(staged.allowance)||!positive(staged.qtyCap)))
     return {state:'WAIT',reason:'Recalculate this candidate in batch allocation first.',budget:contextBudget};
-  const room=Math.min(contextBudget.room,previewAllowance??Infinity,staged?.allowance??Infinity);
+  const room=Math.min(contextBudget.room,contextBudget.perEntryMax??Infinity,previewAllowance??Infinity,staged?.allowance??Infinity);
   const budget=contextBudget;
   const no=(reason,state='WAIT')=>({state,reason,budget});
+  if(budget.policyMismatch)return no('This campaign already has records under a different risk policy. Use the original policy and campaign ID.','SKIP');
+  if(input.fillBookHold)return no('An actual fill needs reconciliation or exceeded its frozen allowance. No increases.','SKIP');
   if(room<=0)return no('The campaign risk budget is exhausted.','SKIP');
   if(!input.parentActive)return no('The original higher-timeframe setup must still be active.');
   if(previewAllowance===null&&!input.freshTrigger)return no('No fresh, separately confirmed entry trigger. Do not add.');
   if(!input.verifiedPlan)return no('Verify the instrument, venue sizes, chart levels, stops, costs, and campaign commitments.');
   if(input.localFailed)return no('A failed local setup cannot become a runner. A new setup needs a fresh trigger.','SKIP');
-  if(!sign||!tfMin[localTF]||!tfMin[parentTF]||tfMin[localTF]>=tfMin[parentTF]||(previewAllowance===null&&(!tfMin[triggerTF]||tfMin[triggerTF]>tfMin[localTF])))
-    return no('Choose long or short, a lower setup timeframe, and a trigger timeframe no higher than the setup.');
+  const ownerApproval=input.ownerTriggerApproved===true&&triggerTF===parentTF&&String(input.triggerPlaybook??'').trim()!=='';
+  if(!sign||!tfMin[localTF]||!tfMin[parentTF]||tfMin[localTF]>=tfMin[parentTF]||(previewAllowance===null&&(!tfMin[triggerTF]||(tfMin[triggerTF]>tfMin[localTF]&&!ownerApproval))))
+    return no('Choose direction and a lower setup timeframe. A higher trigger is allowed only on the owning timeframe with the named approved swing playbook.');
   const id=eventKey(input.eventId), time=epoch(input.triggerTime), from=epoch(input.triggerFrom), scan=epoch(input.reviewTime);
   if(previewAllowance===null&&(!id||![time,from,scan].every(finite)||from>=time||time>scan||scan-time>tfMin[triggerTF]*60000))
     return no('Record a fresh trigger ID, its bar-open and bar-close times, and review time in ISO 8601 with an explicit offset. Review must be within one trigger bar.');
@@ -79,10 +88,11 @@ function assessCandidate(input,previewAllowance,staged=null){
   const originalLocal=n(input.originalLocalStop), originalRunner=n(input.originalRunnerStop);
   if ([['originalLocalStop',originalLocal],['originalRunnerStop',originalRunner]].some(([key,value])=>String(input[key]??'').trim()&&!positive(value)))
     return no('Check the original stops, or leave them blank on the first planned entry.');
-  if ((open>0||working>0)&&(!positive(originalLocal)||!positive(originalRunner)))return no('Enter both predeclared stops before planning an add to existing campaign exposure.');
+  if ((open>0||working>0)&&((!positive(originalLocal)&&(!input.actualOnlyRunner||externalOpen>0||working>0))||(!positive(originalRunner)&&!positive(n(input.protectedActualRunnerStop)))))return no('Enter both predeclared stops before planning an add to existing campaign exposure.');
   if ((positive(originalLocal)&&sign*(localStop-originalLocal)<-EPS)||(positive(originalRunner)&&sign*(parentStop-originalRunner)<-EPS))
     return no('Proposed stop would widen the predeclared risk.','SKIP');
   if(reserves.some(row=>positive(row.parentStop)&&sign*(parentStop-row.parentStop)<-EPS))return no('Proposed runner stop would widen a prior reservation in this campaign.','SKIP');
+  if(positive(n(input.protectedActualRunnerStop))&&sign*(parentStop-n(input.protectedActualRunnerStop))<-EPS)return no('Proposed runner stop would widen the recorded actual runner protection.','SKIP');
   const a=n(input.setupAtr), pa=n(input.parentAtr), lm=n(input.localMultiple), pm=n(input.parentMultiple);
   if(String(input.setupAtr??'').trim()&&!positive(a))return no('Use a positive ATR from the local setup timeframe, or leave it blank.');
   if(String(input.parentAtr??'').trim()&&!positive(pa))return no('Use a positive ATR from the higher setup timeframe, or leave it blank.');
@@ -110,6 +120,7 @@ function assessCandidate(input,previewAllowance,staged=null){
   return {state:'PLAN',riskIfBoth:planned+risk,reason:'Review only. No orders, no automatic adds.',budget,local,runner,totalRisk:risk,
     firstOnlyR:(local.netAtTarget-runner.risk)/risk, bothTargetsR:(local.netAtTarget+runner.netAtTarget)/risk,
     cutoff:cutoffText?{time:cutoffText,source:String(input.cutoffSource).trim()}:null,
+    expiresAt:previewAllowance===null?new Date(Math.min(time+tfMin[triggerTF]*60000,cutoff??Infinity)).toISOString():null,
     parentTF,actualLocalPct:lq/(lq+rq)*100,actualRunnerPct:rq/(lq+rq)*100,
     atr:positive(a)?{frame:localTF,targetDistanceAtr:Math.abs(localTarget-entry)/a,candidate:positive(lm)?entry+sign*a*lm:null}:null,
     parentAtr:positive(pa)?{frame:parentTF,targetDistanceAtr:Math.abs(parentTarget-entry)/pa,candidate:positive(pm)?entry+sign*pa*pm:null}:null};
@@ -132,7 +143,7 @@ export function planBatch(input={},zones=[]){
     const low=n(z.low),high=n(z.high),entry=n(z.entry), localStop=n(z.localStop), type=String(z.type??'').trim().toLowerCase();
     const timeframe=String(z.sourceTF??'').trim()||input.localTF;
     const geometry=positive(low)&&positive(high)&&positive(entry)&&high>=low&&(high>low||type==='liquidity')&&entry>=low&&entry<=high;
-    const allowance=floorCents(budget.room*normalized[i]/sum);
+    const allowance=Math.min(budget.perEntryMax??Infinity,floorCents(budget.room*normalized[i]/sum));
     const qtyCap=roundQty(Math.floor(maxSteps*normalized[i]/sum+EPS),step);
     const label=String(z.label??'').trim()||'Zone '+(i+1);
     const width=high>=low&&positive(low)?high-low:null;
