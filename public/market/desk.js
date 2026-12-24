@@ -10,17 +10,40 @@ if(view==='latest'){
  const past=earlier.find(z=>key(z)===pastKey)||earlier[0];
  const pickPast=earlier.length?'<label class="compare"><span>Compare with</span><select id="compare">'+earlier.map(z=>'<option value="'+H(key(z))+'" '+(z===past?'selected':'')+'>'+H(z.label)+'</option>').join('')+'</select></label>':'';
  const rows=data.assets.filter(a=>selected==='All'||marketOf(a[0])===selected);
- out.innerHTML=picker+pickPast+rows.map(a=>{
+ out.innerHTML=regimePanel(current)+picker+pickPast+(past?regimePanel(past,true):'')+rows.map(a=>{
  const old=past?.assets?.find(r=>r[0]===a[0]);
  const outlook=(current?.outlook??[]).find(r=>r[0]===a[0]);
  return '<article class="asset-card"><h2>'+H(a[0])+'</h2>'+biasPanel(a[0],current)+'<div class="bias-grid"><section><h3>Current</h3>'+reads(a)+assetDetails(a[0])+'</section><section><h3>Past</h3>'+(old?'<p class="small">'+H(past.label)+'</p>'+biasPanel(a[0],past,'bias-past')+reads(old):'<p>No saved read for this exact market at the selected checkpoint.</p>')+'</section><section class="outlook"><h3>Projected outlook</h3>'+(outlook?'<p class="small">'+H(outlook[1])+' · Scenario, not a signal</p>'+[['Base case',outlook[2]],['Upside if',outlook[3]],['Downside if',outlook[4]],['Evidence & limits',outlook[5]]].map(([n,v])=>'<p class="label">'+n+'</p><p>'+fmt(v)+'</p>').join(''):'<p>No supported outlook recorded for this checkpoint.</p>')+'</section></div></article>';
  }).join('')+(rows.length?'':(current?'<p>No saved read for this market at the latest checkpoint.</p>':'<p>Load private reads to see the saved checkpoints.</p>'));
 }
 if(view==='plays'){const rows=data.plays.filter(r=>selected==='All'||inMarket(r,selected));out.innerHTML=picker+'<p class="small">'+rows.length+' playbook '+(rows.length===1?'variant':'variants')+' shown. Phase is not a grade. No complete trigger means no grade.</p><details class="legend"><summary>Grading and phase rules</summary><p>Context · Forming · Armed · Confirmed · Entry available or missed · Managing · Resolved. A play uses only its own rules.</p><dl>'+data.grades.map(r=>'<dt>'+fmt(r[0])+'</dt><dd>'+fmt(r[1])+'</dd>').join('')+'</dl><p>Off-window matches never earn S/A. A tested positive adaptation can earn B; a clean untested match is C. This does not change entry permission.</p></details>'+rows.map(r=>setupCard(r,detailsFor(current).find(d=>d[0]===r[0]))).join('')+(rows.length?'':'<p>No approved positive playbook variant in this preview for '+H(selected)+'.</p>');}
-if(view==='history'){out.innerHTML=picker+'<h2 class="sectiontitle">What changed</h2>'+((selected==='All'&&syncedHistory.length)?syncedHistory.map(z=>'<article class="history"><h3>'+H(z.label)+'</h3><p>'+H(z.summary)+'</p></article>').join(''):'')+'<p class="small">Saved checkpoint observations. An unchanged check never creates a new trade signal.</p>'+data.archive.filter(r=>selected==='All'||selected===r[0]).map(r=>'<article class="history"><h3>'+H(r[0])+'</h3><p><time>'+H(r[3])+'</time> &nbsp;'+H(r[4])+'</p><p class="small"><time>'+H(r[1])+'</time> &nbsp;'+H(r[2])+'</p></article>').join('');}
+if(view==='history'){out.innerHTML=picker+'<h2 class="sectiontitle">What changed</h2>'+((selected==='All'&&syncedHistory.length)?syncedHistory.map(z=>'<article class="history"><h3>'+H(z.label)+'</h3><p>'+H(z.summary)+'</p>'+regimePanel(z,true)+'</article>').join(''):'')+'<p class="small">Saved checkpoint observations. An unchanged check never creates a new trade signal.</p>'+data.archive.filter(r=>selected==='All'||selected===r[0]).map(r=>'<article class="history"><h3>'+H(r[0])+'</h3><p><time>'+H(r[3])+'</time> &nbsp;'+H(r[4])+'</p><p class="small"><time>'+H(r[1])+'</time> &nbsp;'+H(r[2])+'</p></article>').join('');}
 }
 const et=x=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));
 const key=z=>z?z.checkpoint+'|'+z.observed:'';
+const regimeNames={VIX:'VIX · equity implied volatility',DXY:'DXY · dollar',US10Y:'US 10-year nominal yield',REAL10Y:'US 10-year real yield',AUDJPY:'AUD/JPY · risk proxy',BREADTH_CREDIT:'Market breadth / high-yield credit'};
+const regimeAgreementNames={risk_on:'Risk-on',risk_off:'Risk-off',mixed:'Mixed / correlation caution',insufficient:'Insufficient evidence'};
+const regimeActionNames={normal:'Normal approved risk only',reduce:'Reduce exposure',stand_aside:'Stand aside',wait:'WAIT · no new risk'};
+function vixBand(v){return typeof v!=='number'||!Number.isFinite(v)||v<0?'Unverified':v<15?'Calm / complacency':v<20?'Normal':v<25?'Elevated':v<30?'Stress':'Severe stress / panic';}
+function regimePanel(snapshot,compact=false){
+ const g=snapshot?.marketRegime;
+ if(!g||!Array.isArray(g.readings)){
+  const empty='<p class="small">Not recorded for this checkpoint. The new fields populate from scheduled recaps after the upgrade; no historical values are inferred.</p><div class="regime-overview"><div><p class="label">VIX regime</p><h3>Unverified</h3><p>Level / change not recorded</p></div><div><p class="label">Risk sentiment</p><h3>Insufficient evidence</h3><p class="regime-action">WAIT · no new risk</p></div></div><div class="regime-grid">'+Object.values(regimeNames).map(name=>'<div class="regime-reading"><h3>'+H(name)+'</h3><p class="regime-value">Not recorded</p></div>').join('')+'</div>';
+  return compact?'<details class="regime-panel regime-history"><summary>Market regime · not recorded</summary>'+empty+'</details>':'<section class="regime-panel" aria-label="Market regime"><h2>Market regime · mandatory check</h2>'+empty+'</section>';
+ }
+ const row=v=>{
+  const [key,value,dir,status,t,source]=v;
+  const badge=status==='observed'?'Observed':status==='delayed'?'Delayed':status==='closed'?'Closed / historical':'Missing';
+  return '<div class="regime-reading"><div class="regime-reading-head"><h3>'+H(regimeNames[key]??key)+'</h3><span class="regime-badge" data-regime-status="'+H(status)+'">'+H(badge)+'</span></div><div class="regime-value">'+H(value==='MISSING'?'Not verified':value)+'</div><p class="small">'+H(dir==='unverified'?'Direction unverified':dir)+' · '+H(t==='MISSING'?'No observation timestamp':when(t))+'</p><p class="small">'+H(source)+'</p></div>';
+ };
+ const validRow=v=>Array.isArray(v)&&v.length===6&&v.every(x=>typeof x==='string');
+ const validNotes=Array.isArray(g.assetNotes)?g.assetNotes.filter(v=>Array.isArray(v)&&v.length===2&&v.every(x=>typeof x==='string')):[];
+ const extras=Array.isArray(g.extras)?g.extras.filter(validRow):[];
+ const readings=Object.keys(regimeNames).map(k=>g.readings.find(v=>validRow(v)&&v[0]===k)??[k,'MISSING','unverified','missing','MISSING','Not recorded']);
+ const notes=validNotes.map(v=>'<div><dt>'+H(v[0])+'</dt><dd>'+H(v[1])+'</dd></div>').join('');
+ const content='<div class="regime-overview"><div><p class="label">VIX regime</p><h3>'+H((typeof g.vixLevel==='number'?g.vixLevel.toFixed(2)+' · ':'')+vixBand(g.vixLevel))+'</h3><p>'+H(g.vixChange)+'</p></div><div><p class="label">Risk sentiment</p><h3>'+H(regimeAgreementNames[g.agreement]??'Unverified')+'</h3><p class="regime-action">'+H(regimeActionNames[g.riskAction]??'Unverified')+'</p></div></div><p class="regime-rationale">'+H(g.rationale)+'</p><div class="regime-grid">'+readings.map(row).join('')+'</div>'+(extras.length?'<details class="regime-extra"><summary>Asset-specific and corroborating indicators ('+extras.length+')</summary><div class="regime-grid">'+extras.map(row).join('')+'</div></details>':'')+(notes?'<details class="regime-extra"><summary>Asset-specific implications</summary><dl class="regime-notes">'+notes+'</dl></details>':'')+'<p class="small">Saved decision context only, not a real-time quote. VIX and intermarket readings cannot replace the approved chart trigger, news or risk gates. No size increase.</p>';
+ return compact?'<details class="regime-panel regime-history"><summary>Market regime · '+H(regimeAgreementNames[g.agreement]??'Unverified')+' · '+H(regimeActionNames[g.riskAction]??'Unverified')+'</summary>'+content+'</details>':'<section class="regime-panel" aria-label="Market regime"><h2>Market regime · mandatory check</h2><p class="small">Saved checkpoint '+H(snapshot.label??'')+' · observed '+H(when(snapshot.observed))+'</p>'+content+'</section>';
+}
 function biasPanel(a,s,extraClass=''){
  const row=s?.biasBoard?.find(x=>Array.isArray(x)&&x.length===8&&x[0]===a);
  const labels=['Fundamental','Technical','Gamma','Quant'];

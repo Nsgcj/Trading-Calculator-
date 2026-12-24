@@ -18,7 +18,8 @@ test('same-tab exchange rejects untrusted origins and decrypts on reload only in
  const pk=await crypto.subtle.importKey('spki',decode(key),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
  const aes=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']);
  const iv=crypto.getRandomValues(new Uint8Array(12)),enc=new TextEncoder();
- const opened={state:'stored',latest:{assets:[['ES','private test']],plays:[]},history:[]};
+ const marketRegime={readings:[['VIX','24.5 test','rising','observed','2026-01-01T00:00:00Z','private test']],vixLevel:24.5,vixChange:'test',agreement:'mixed',riskAction:'reduce',rationale:'private test'};
+ const opened={state:'stored',latest:{assets:[['ES','private test']],plays:[],marketRegime},history:[{marketRegime}]};
  const wrapped=encode(await crypto.subtle.encrypt({name:'RSA-OAEP'},pk,await crypto.subtle.exportKey('raw',aes)));
  const content=encode(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(state)},aes,enc.encode(JSON.stringify(opened))));
  const body=new URLSearchParams({state,wrapped,content,iv:encode(iv)});
@@ -42,4 +43,46 @@ test('one visible bias estimate and four factors appear before the evidence on a
  for(const label of ['Estimated bias','Neutral, bearish tilt','Confidence: Low','Fundamental','Technical','Gamma','Quant','Unverified'])assert.ok(html.includes(label),label);
  assert.match(render('other',{biasBoard:[]}),/Not recorded/);
  assert.ok(s.indexOf("biasPanel(a[0],current)")<s.indexOf("<h3>Current</h3>"));
+});
+
+test('market regime is always visible on the asset screen including legacy and private recap history',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const s=await file('../public/market/desk.js');
+ const a=s.slice(s.indexOf('const regimeNames='),s.indexOf('function biasPanel'));
+ const render=runInNewContext(a+'; regimePanel',{H:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;'),when:x=>x});
+ const keys=['VIX','DXY','US10Y','REAL10Y','AUDJPY','BREADTH_CREDIT'];
+ const current={label:'Synthetic fixture',observed:'2026-01-01T00:00:00Z',marketRegime:{readings:keys.map(k=>[k,k==='VIX'?'24.5':'test','rising','observed','2026-01-01T00:00:00Z','test source']),vixLevel:24.5,vixChange:'+2.1',agreement:'mixed',riskAction:'reduce',rationale:'<script>test</script>',extras:[['GVZ','test','falling','closed','2026-01-01T00:00:00Z','test']],assetNotes:[['ES','test']]}};
+ for(const label of ['VIX · equity','DXY · dollar','US 10-year nominal','US 10-year real','AUD/JPY','Market breadth','WAIT · no new risk'])assert.ok(render({}).includes(label),label);
+ const html=render(current);
+ for(const label of ['24.50 · Elevated','Risk sentiment','Mixed / correlation caution','Reduce exposure','GVZ','Asset-specific implications','&lt;script>'])assert.ok(html.includes(label),label);
+ assert.ok(!html.includes('<script>'));
+ assert.match(render(current,true),/<details class="regime-panel regime-history">/);
+ assert.match(render({},true),/not recorded/);
+ assert.ok(s.indexOf('out.innerHTML=regimePanel(current)+picker')<s.indexOf('biasPanel(a[0],current)'));
+ assert.match(s,/regimePanel\(z,true\)/);
+});
+test('actual Risk Desk entry point renders placeholders, then current regime and historical recap when data arrives',async()=>{
+ const {createContext,runInContext}=await import('node:vm');
+ const source=(await file('../public/market/desk.js')).replace(/^import[^\n]*\n/,'');
+ const elements={};
+ const element=key=>elements[key]??=({textContent:'',innerHTML:'',addEventListener(){},querySelector(){return null;}});
+ element('#records').textContent=JSON.stringify({assets:[],plays:[],grades:[],archive:[]});
+ const context=createContext({
+  document:{querySelector:element,querySelectorAll:()=>[],getElementById:element},
+  location:{hash:'',search:''},URLSearchParams,Intl,Date,sessionStorage:{getItem:()=>null},
+  addEventListener(){},begin:async()=>'',decrypt:async()=>null,envelope:'e',pending:'p'
+ });
+ runInContext(source,context);
+ assert.match(element('#main-view').innerHTML,/Market regime · mandatory check/);
+ assert.match(element('#main-view').innerHTML,/Not recorded for this checkpoint/);
+ const snap={checkpoint:'2026-01-01T00:00:00Z',observed:'2026-01-01T00:00:00Z',label:'Synthetic test',summary:'test',assets:[['CME_MINI:ESH2027','test','test','test','test']],plays:[],marketRegime:{readings:[['VIX','21.3','rising','closed','2026-01-01T00:00:00Z','synthetic']],vixLevel:21.3,vixChange:'test',agreement:'mixed',riskAction:'reduce',rationale:'test'}};
+ context.input={state:'stored',latest:snap,history:[{...snap,checkpoint:'2025-12-31T00:00:00Z',label:'Older test'}]};
+ runInContext("receive(input);filter='ES';render()",context);
+ assert.match(element('#main-view').innerHTML,/21\.30 · Elevated/);
+ assert.match(element('#main-view').innerHTML,/Closed \/ historical/);
+ assert.match(element('#main-view').innerHTML,/CME_MINI:ESH2027/);
+ assert.match(element('#main-view').innerHTML,/regime-history/);
+ runInContext("filter='All';setView('history')",context);
+ assert.match(element('#main-view').innerHTML,/Older test/);
+ assert.match(element('#main-view').innerHTML,/21\.30 · Elevated/);
 });
