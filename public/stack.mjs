@@ -1,4 +1,4 @@
-import { DEFAULT_INSTRUMENTS, MAX_EXECUTION_RISK_FRACTION, getHeadroom, getRiskBudget, roundQuantityDown } from './engine.mjs';
+import { DEFAULT_INSTRUMENTS, MAX_EXECUTION_RISK_FRACTION, getHeadroom, getRiskBudget, roundQuantityDown, accountQuantityCap } from './engine.mjs';
 
 const families = new Map([
   ['f-es', 'ES'], ['f-mes', 'ES'], ['vest-es', 'ES'],
@@ -53,8 +53,11 @@ function prepareRow(row, side) {
   const fraction=number(row?.riskFraction);
   const riskBudget = getRiskBudget(riskInputs, row?.enforceSetupCap===true && fraction>=0 && fraction<=1 ? Math.min(fraction,MAX_EXECUTION_RISK_FRACTION) : fraction);
   if (!headroom || riskBudget === null) errors.push('Enter valid marked and closed equity, account floor, reserve, risk mode and optional daily cap.');
-  const maxQuantity = optionalNumber(row?.maxQuantity);
-  if (maxQuantity !== null && !nonnegative(maxQuantity)) errors.push('Enter a valid total account quantity cap.');
+  const savedNative=optionalNumber(row?.profileMaxQuantity), enteredNative=optionalNumber(row?.maxQuantity);
+  const maxNative=savedNative===null?enteredNative:enteredNative===null?savedNative:Math.min(savedNative,enteredNative);
+  const cap = accountQuantityCap({...row,maxQuantity:maxNative,platform:spec?.platform},spec);
+  const maxQuantity = cap.maxQuantity??null;
+  if (cap.error) errors.push(cap.error);
 
   const existingSide = row?.existingSide;
   const existingQuantity = number(row?.existingQuantity);

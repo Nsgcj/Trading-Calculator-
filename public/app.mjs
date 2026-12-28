@@ -183,7 +183,8 @@ function syncAccountCommission(){
 function syncAccountFields(){
  const a=selectedAccount();
  const contest=isPhidiasContest();
- for(const k of ['equity','reserve','committedRisk','maxQuantity'])$(k).value=a[k]??'';
+ for(const k of ['equity','reserve','committedRisk','maxQuantity','maxMiniQuantity','maxMicroQuantity'])$(k).value=a[k]??'';
+ $('futuresClassCaps').hidden=a.platform!=='futures'||contest;
  $('floor').value=getAccountFloor(a)??'';
  $('floor').readOnly=contest;
  $('accountQuantityLabel').textContent=contest?'Remaining position cap (optional)':'Account max quantity';
@@ -503,6 +504,8 @@ function updateAccount(event){
  account.committedRisk=optionalNumber('committedRisk');
  account.floor=isPhidiasContest()?getAccountFloor(account):inputNumber('floor');
  account.maxQuantity=optionalNumber('maxQuantity');
+ account.maxMiniQuantity=optionalNumber('maxMiniQuantity');
+ account.maxMicroQuantity=optionalNumber('maxMicroQuantity');
  if(event.target.id==='dailyRemaining') account.dailyRemaining=optionalNumber('dailyRemaining');
  account.noDailyLimit=$('noDailyLimit').checked;
  account.verified=event.target.id==='accountVerified'&&$('accountVerified').checked;
@@ -594,7 +597,7 @@ function init(){
  });
  $('instrumentSelect').addEventListener('change',()=>selectInstrument($('instrumentSelect').value));
  for(const mode of Object.keys(MODES))$('mode-'+mode).addEventListener('click',()=>setMode(mode));
- for(const k of ['equity','floor','reserve','committedRisk','dailyRemaining','maxQuantity'])$(k).addEventListener('input',updateAccount);
+ for(const k of ['equity','floor','reserve','committedRisk','dailyRemaining','maxQuantity','maxMiniQuantity','maxMicroQuantity'])$(k).addEventListener('input',updateAccount);
  $('accountVerified').addEventListener('change',updateAccount);
  $('noDailyLimit').addEventListener('change',updateAccount);
  $('dailyRemaining').addEventListener('focus',()=>{
@@ -693,5 +696,6 @@ window.addEventListener('riskdesk:request-account-limits',()=>window.dispatchEve
  detail:state.accounts.filter(account=>Number(account.equity)>0 && getHeadroom(account) && !account.contestId && account.stage!=='contest')
   .map(account=>({id:account.id,name:account.name,stage:account.stage,platform:account.platform,
    equity:Number(account.equity),room:getHeadroom(account).raw,reserve:account.reserve,committed:account.committedRisk,
-   daily:account.noDailyLimit ? null:account.dailyRemaining,maxQuantity:account.maxQuantity}))
+   daily:account.noDailyLimit ? null:account.dailyRemaining,maxQuantity:account.maxQuantity,
+   maxMiniQuantity:account.maxMiniQuantity,maxMicroQuantity:account.maxMicroQuantity}))
 })));

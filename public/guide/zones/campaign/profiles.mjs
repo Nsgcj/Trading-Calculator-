@@ -1,4 +1,4 @@
-import {getHeadroom,roundQuantityDown,contractLookupCurrent} from '../../../engine.mjs';
+import {getHeadroom,roundQuantityDown,contractLookupCurrent,accountQuantityCap} from '../../../engine.mjs';
 import {campaignBudget} from './model.mjs';
 const n=x=>String(x??'').trim()===''?NaN:Number(x);
 const pos=x=>Number.isFinite(x)&&x>0;
@@ -12,6 +12,14 @@ export function profileSpecs(spec,now=Date.now()){
  const tick=n(spec.tickSize),qtyStep=n(spec.quantityStep),minQty=n(spec.minQuantity),pointUsd=n(spec.pointValueQuote)*n(spec.quoteToUSD);
  if(![tick,qtyStep,minQty,pointUsd].every(pos)||minQty<qtyStep||spec.platform==='futures'&&(qtyStep!==1||!Number.isInteger(minQty)))return null;
  return {tick,qtyStep,minQty,pointUsd};
+}
+export function campaignProfileQuantityCap(account,instrument,entered) {
+ const cap=accountQuantityCap(account,instrument);
+ if(cap.error)return {error:cap.error};
+ if(cap.maxQuantity==null)return {sizeLimit:entered};
+ const qty=n(entered);
+ if(!Number.isFinite(qty)||qty<0)return {error:'Enter a verified remaining quantity ceiling before sizing.'};
+ return {sizeLimit:Math.min(qty,cap.maxQuantity)};
 }
 export function quickCampaignSize(input,{entry,edge,stop,verifiedAt,now=Date.now(),platform,minNotional}={}){
  if(!Number.isFinite(verifiedAt)||now<verifiedAt||now-verifiedAt>=reviewTTL)return {reason:'Verify current drawdown and exact venue specs before sizing.'};

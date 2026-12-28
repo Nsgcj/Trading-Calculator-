@@ -1,4 +1,4 @@
-import {RISK_TIERS, MAX_EXECUTION_RISK_FRACTION,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec} from '../../engine.mjs';
+import {RISK_TIERS, MAX_EXECUTION_RISK_FRACTION,DEFAULT_ACCOUNTS,DEFAULT_INSTRUMENTS,getHeadroom,getRiskBudget,sizePosition,resolveSizingSpec,accountQuantityCap} from '../../engine.mjs';
 import {mergeVestAccounts,readVestRoster} from '../../vest-accounts.mjs';
 import {getContestInstrumentLimit,PHIDIAS_ADVENT_2026} from '../../contests.mjs';
 
@@ -58,7 +58,9 @@ export function planAccount({account,instrument,entry,anchor,invalidation,zones=
  if(stop===null)return {...base,next:'Check the instrument tick and stop buffer.'};
  const venueCap=account.contestId===PHIDIAS_ADVENT_2026.id||account.id===PHIDIAS_ADVENT_2026.id
   ?getContestInstrumentLimit(PHIDIAS_ADVENT_2026.id,instrument)?.maxQuantity:null;
- const limits=[num(account.maxQuantity),num(venueCap)].filter(x=>Number.isFinite(x)&&x>=0);
+ const classCap=accountQuantityCap(account,instrument);
+ if(classCap.error)return {...base,next:classCap.error};
+ const limits=[num(classCap.maxQuantity),num(venueCap)].filter(x=>Number.isFinite(x)&&x>=0);
  const accountCopy=(split)=>limits.length?{...account,maxQuantity:Math.min(...limits)/(split?count:1)}:account;
  const size=(price,stopPrice,split)=>{
   const risk=split?base.perZone:cap;
