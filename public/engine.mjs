@@ -10,7 +10,9 @@ const snapshot = (record, keys) => JSON.stringify(keys.map(key => record?.[key] 
 const accountKeys = ['id','platform','stage','equity','floor','reserve','committedRisk','dailyRemaining','noDailyLimit','maxQuantity'];
 const specKeys = ['id','symbol','platform','unit','tickSize','pointValueQuote','quoteToUSD','quantityStep','minQuantity','minNotionalQuote'];
 const costsKeys = ['slippageTicks','spreadTicks','feePerUnit'];
-export const accountRiskSnapshot = a => snapshot(a,accountKeys);
+const classCapKeys = ['maxMiniQuantity','maxMicroQuantity'];
+const hasCap = v => v !== null && v !== undefined && v !== '';
+export const accountRiskSnapshot = a => snapshot(a,classCapKeys.some(key=>hasCap(a?.[key])) ? [...accountKeys,...classCapKeys] : accountKeys);
 export const instrumentRiskSnapshot = s => snapshot(s,specKeys);
 export const executionCostSnapshot = c => snapshot(c,costsKeys);
 const freshBy = (at, until, now) => Number.isFinite(at) && at > 0 && at <= now && now < until;
@@ -280,6 +282,29 @@ export function resolveSizingSpec(instrument, referencePrice) {
     quantityStep:0.00001,minQuantity:0.00001,minNotionalQuote:10};
 }
 const numeric = v => typeof v === 'number' ? v : Number(v);
+const miniSymbols = new Set(['NQ','ES','RTY','YM','GC','CL','SI','NG','6E']);
+const microSymbols = new Set(['MNQ','MES','M2K','MYM','MGC','MCL','SIL','MNG','M6E','MBT','MET']);
+export function futuresContractClass(instrument) {
+  if (instrument?.platform !== 'futures' || instrument.unit !== 'contracts'
+      || typeof instrument.symbol !== 'string'
+      || instrument.id !== 'f-'+instrument.symbol.toLowerCase()) return null;
+  return miniSymbols.has(instrument.symbol) ? 'mini' : microSymbols.has(instrument.symbol) ? 'micro' : null;
+}
+/** A generic native cap, when supplied, is always an additional (tighter) limit.
+ * Class limits are per-class available capacity, not a mixed-product netting model. */
+export function accountQuantityCap(account={}, instrument) {
+  const generic = hasCap(account.maxQuantity) ? numeric(account.maxQuantity) : null;
+  if (generic!==null && !finiteNonnegative(generic)) return {error:'Max account quantity cannot be negative or invalid.'};
+  if (!classCapKeys.some(key=>hasCap(account[key]))) return {maxQuantity:generic};
+  if (account.platform && account.platform!=='futures') return {error:'Mini and micro limits require a futures account.'};
+  const cls=futuresContractClass(instrument);
+  if (!cls || Number(instrument.quantityStep)!==1 || !Number.isSafeInteger(Number(instrument.minQuantity)) || Number(instrument.minQuantity)<1) {
+    return {error:'Select a recognized whole-contract futures product for the mini/micro cap.'};
+  }
+  const parsed=classCapKeys.map(key=>hasCap(account[key]) && (typeof account[key]==='number' || typeof account[key]==='string' && account[key].trim()!=='') ? numeric(account[key]) : NaN);
+  if (!parsed.every(v=>Number.isSafeInteger(v)&&v>=0)) return {error:'Enter both mini and micro limits as nonnegative whole contracts (0 blocks that class).'};
+  return {maxQuantity:Math.min(generic??Infinity,parsed[cls==='mini'?0:1]), contractClass:cls};
+}
 const nearly = 1e-10;
 function tickRound(v, tick, direction) {
   const ratio = v / tick;
@@ -405,8 +430,9 @@ export function sizePosition(p) {
   if (!['price','points','ticks','pips','budget','none','auto'].includes(p.stopMode)) errors.push('Invalid stop unit.');
   if (p.targetMode!==undefined && !['stop','budget','none','auto'].includes(p.targetMode)) errors.push('Invalid take-profit method.');
   if (p.stopMode==='pips' && !finitePositive(numeric(s.pipSize))) errors.push('Pips require a verified pip size in the instrument settings.');
-  const personalMaxQ=(a.maxQuantity===null||a.maxQuantity===''||a.maxQuantity===undefined)?null:numeric(a.maxQuantity);
-  if (personalMaxQ!==null && !finiteNonnegative(personalMaxQ)) errors.push('Max account quantity cannot be negative.');
+  const classCap=accountQuantityCap(a,s);
+  if (classCap.error) errors.push(classCap.error);
+  const personalMaxQ=classCap.maxQuantity??null;
   const maxQ=contestLimit?Math.min(personalMaxQ??Infinity,contestLimit.maxQuantity):personalMaxQ;
   const resultContext={
     headroom:h,

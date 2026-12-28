@@ -1,5 +1,5 @@
 import {savedProfiles} from '../one-setup.mjs';
-import {accountRoom,profileSpecs,quickCampaignSize,reviewTTL} from './profiles.mjs';
+import {accountRoom,profileSpecs,quickCampaignSize,reviewTTL,campaignProfileQuantityCap} from './profiles.mjs';
 import {planCampaign,planBatch,campaignBudget} from './model.mjs';
 import {checkActualFill,projectFills,rankNextCandidates} from './fills.mjs';
 const by=id=>document.getElementById(id);
@@ -122,6 +122,7 @@ function inputData(forFill=false){
  const profileError=profileBlock(data);if(profileError)return {error:profileError};
  if(profileType.value){
   const a=getProfiles().accounts.find(x=>x.id===profileAccount.value);
+  if(a&&!forFill){const cap=campaignProfileQuantityCap(a,selectedSpec,data.sizeLimit);if(cap.error)return {error:cap.error};data.sizeLimit=cap.sizeLimit;}
   const daily=Number(a?.dailyRemaining);
   if(!a?.noDailyLimit&&a?.dailyRemaining!=null&&a.dailyRemaining!==''&&Number.isFinite(daily)&&daily>=0){
    // Daily loss room is a separate guard, not the denominator for the 2% cap.
@@ -369,7 +370,9 @@ by('profilePreview').addEventListener('click',()=>{
  if(!profileType.value){result.textContent='Select an account type first.';return;}
  const block=profileBlock(data);
  if(block){result.textContent=block;return;}
- const out=quickCampaignSize(data,{entry:by('profileEntry').value,edge:by('profileEdge').value,
+ const cap=campaignProfileQuantityCap(getProfiles().accounts.find(a=>a.id===profileAccount.value),selectedSpec,data.sizeLimit);
+ if(cap.error){result.textContent=cap.error;return;}
+ const out=quickCampaignSize({...data,sizeLimit:cap.sizeLimit},{entry:by('profileEntry').value,edge:by('profileEdge').value,
   stop:by('profileStop').value,verifiedAt,platform:profileType.value==='prop'?'futures':selectedSpec?.platform,
   minNotional:Number(selectedSpec?.minNotionalQuote)*Number(selectedSpec?.quoteToUSD)});
  result.textContent=(out.perEntry==null?'':'2% ceiling '+usd(out.perEntry)+' · available for this entry '+usd(out.budget)+' · ')+

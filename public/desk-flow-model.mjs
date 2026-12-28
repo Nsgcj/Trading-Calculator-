@@ -1,5 +1,5 @@
 import { calculateRiskReward } from './risk-reward.mjs';
-import { RISK_TIERS, MAX_EXECUTION_RISK_FRACTION, accountRiskSnapshot, getHeadroom, getRiskBudget, sizePosition, roundQuantityDown, resolveSizingSpec, hyperliquidBTCTick, isHyperliquidBTC } from './engine.mjs';
+import { RISK_TIERS, MAX_EXECUTION_RISK_FRACTION, accountRiskSnapshot, accountQuantityCap, getHeadroom, getRiskBudget, sizePosition, roundQuantityDown, resolveSizingSpec, hyperliquidBTCTick, isHyperliquidBTC } from './engine.mjs';
 import { computeSheet } from './compound-sheet.mjs';
 
 const present = value => value !== undefined && value !== null && value !== '';
@@ -9,8 +9,8 @@ const types = new Set(['prop', 'perp', 'personal']);
 
 export function allocation(input = {}) {
   const {type} = input;
-  const {equity, room, percent, dollars, daily, goal, maxQty, reserve, committedRisk} = Object.fromEntries(
-    ['equity','room','percent','dollars','daily','goal','maxQty','reserve','committedRisk'].map(key => [key, amount(input[key])]));
+  let {equity, room, percent, dollars, daily, goal, maxQty, reserve, committedRisk, maxMiniQuantity, maxMicroQuantity} = Object.fromEntries(
+    ['equity','room','percent','dollars','daily','goal','maxQty','reserve','committedRisk','maxMiniQuantity','maxMicroQuantity'].map(key => [key, amount(input[key])]));
   if (!types.has(type)) return {issue:'Choose Prop, Perpetuals, or Personally funded.'};
   if (!ok(equity,0.000001)) return {issue:'Enter current equity above zero.'};
   if (!ok(room) || room > equity || (room > 0 && equity-room===equity)) return {issue:'Enter remaining drawdown between zero and your current equity.'};
@@ -18,13 +18,26 @@ export function allocation(input = {}) {
   if (dollars !== undefined && !ok(dollars)) return {issue:'Enter a nonnegative dollar risk cap.'};
   if (daily !== undefined && !ok(daily)) return {issue:'Enter nonnegative remaining daily loss room.'};
   if (maxQty !== undefined && !ok(maxQty)) return {issue:'Enter a nonnegative maximum quantity.'};
+  const saved=input.profileLimits, classKeys=['maxMiniQuantity','maxMicroQuantity'];
+  const validClass=value=>Number.isSafeInteger(value)&&value>=0;
+  if ([maxMiniQuantity,maxMicroQuantity].some(present) && ![maxMiniQuantity,maxMicroQuantity].every(validClass))
+    return {issue:'Enter both mini and micro limits as nonnegative whole contracts (0 blocks that class).'};
+  if (classKeys.some(key=>present(saved?.[key]))) {
+    const caps=classKeys.map(key=>amount(saved[key]));
+    if (!caps.every(validClass)) return {issue:'Correct both class limits in the saved account before sizing.'};
+    maxMiniQuantity=Math.min(maxMiniQuantity??Infinity,caps[0]);
+    maxMicroQuantity=Math.min(maxMicroQuantity??Infinity,caps[1]);
+    const savedGeneric=amount(saved.maxQuantity);
+    if(savedGeneric!==undefined&&!ok(savedGeneric))return {issue:'Correct the native quantity limit in the saved account.'};
+    if(savedGeneric!==undefined)maxQty=Math.min(maxQty??Infinity,savedGeneric);
+  }
   if (reserve !== undefined && !ok(reserve)) return {issue:'Enter a nonnegative safety reserve.'};
   if (committedRisk !== undefined && !ok(committedRisk)) return {issue:'Enter nonnegative risk already committed to open positions or orders.'};
   const preset = input.tier==='standard' ? {key:'standard',initial:12} : RISK_TIERS.find(tier => tier.key === input.tier);
   if (input.tier && input.tier !== 'custom' && !preset) return {issue:'Choose a valid risk tier.'};
   if (!preset && percent === undefined && dollars === undefined) return {issue:'Choose a risk tier or enter a custom percentage or dollar cap.'};
   const fraction=Math.min(input.enforceSetupCap===true ? MAX_EXECUTION_RISK_FRACTION : 1, preset ? preset.initial/100 : 1, percent === undefined ? 1 : percent/100);
-  const account={equity, floor:equity-room, reserve, committedRisk, dailyRemaining:daily, noDailyLimit:input.noDailyLimit===true && daily===undefined, maxQuantity:maxQty, stage:type==='personal'?'personal':undefined, platform:input.platform, verified:false};
+  const account={equity, floor:equity-room, reserve, committedRisk, dailyRemaining:daily, noDailyLimit:input.noDailyLimit===true && daily===undefined, maxQuantity:maxQty, maxMiniQuantity, maxMicroQuantity, stage:type==='personal'?'personal':undefined, platform:input.platform, verified:false};
   if (Number.isFinite(input.verifiedAt)) {
     account.verified=true;
     account.verification={at:input.verifiedAt,snapshot:accountRiskSnapshot(account),costs:input.verifiedCosts};
@@ -46,7 +59,7 @@ export function compareNativeRisk(input, levels, instrument, costs) {
   const type=nativeOrderType(instrument);
   if (!type) return {cap:budget.cap,issue:'Choose a comparison instrument.'};
   // The comparison shares only the effective loss ceiling, never the first order's quantity or margin limits.
-  return planSize({type,equity:budget.account.equity,room:budget.account.equity-budget.account.floor,...(input.enforceSetupCap===true?{enforceSetupCap:true,reserve:budget.account.reserve,committedRisk:budget.account.committedRisk,daily:budget.account.dailyRemaining}:{}),dollars:budget.cap},levels,instrument,costs);
+  return planSize({type,equity:budget.account.equity,room:budget.account.equity-budget.account.floor,...(input.enforceSetupCap===true?{enforceSetupCap:true,reserve:budget.account.reserve,committedRisk:budget.account.committedRisk,daily:budget.account.dailyRemaining}:{}),dollars:budget.cap,...(instrument.platform==='futures'&&present(budget.account.maxMiniQuantity)?{maxMiniQuantity:budget.account.maxMiniQuantity,maxMicroQuantity:budget.account.maxMicroQuantity,maxQty:budget.account.maxQuantity}:{})},levels,instrument,costs);
 }
 
 export function planSize(input, levels = {}, instrument, costs = {}) {
@@ -77,7 +90,9 @@ export function planSize(input, levels = {}, instrument, costs = {}) {
   if (input.type==='perp' && freeMargin!==undefined && !ok(freeMargin)) return {...out,state:'blocked',issue:'Enter nonnegative available margin or leave it blank.'};
   if (input.type==='personal' && cash!==undefined && !ok(cash)) return {...out,state:'blocked',issue:'Enter nonnegative buying power or leave it blank.'};
   const account={...model.account};
-  const plannedCap=account.maxQuantity;
+  const classCap=accountQuantityCap(account,instrument);
+  if(classCap.error) return {...out,state:'blocked',issue:classCap.error};
+  const plannedCap=classCap.maxQuantity;
   const point=Number(instrument.pointValueQuote)*Number(instrument.quoteToUSD);
   const unitNotional=entry*point;
   const spot=/equity|stock|etf|crypto spot/i.test(instrument.asset??'') && !isPerp && instrument.platform!=='futures';

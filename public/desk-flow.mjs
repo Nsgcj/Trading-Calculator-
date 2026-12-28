@@ -16,7 +16,7 @@ const quantityUnit=(unit,n)=>n===1?({contracts:'contract',shares:'share',lots:'l
 // Keep this work-in-progress in the current tab, not in cloud sync or a URL.
 const draftKey='riskdesk-position-draft-v1';
 const draftFields=['rrEntry','rrStop','rrTarget','rrSide','flowType','flowEquity','flowRoom','flowTier','flowPct','flowDollars','flowReserve','flowCommitted',
-  'flowGoal','flowLeverage','flowFreeMargin','flowDaily','flowMaxQty','flowCheckQty','flowSlip','flowSpread','flowFee','flowCash'];
+  'flowGoal','flowLeverage','flowFreeMargin','flowDaily','flowMaxQty','flowMaxMinis','flowMaxMicros','flowCheckQty','flowSlip','flowSpread','flowFee','flowCash'];
 const accountField=$('flowAccount');
 let accountProfiles=[], flowVerifiedAt;
 const flowCosts=()=>({slippageTicks:read('flowSlip')??0,spreadTicks:read('flowSpread')??0,feePerUnit:read('flowFee')??0});
@@ -123,8 +123,9 @@ $('flowCompareUsePrices').addEventListener('click',()=>{
 });
 
 function renderSize() {
-  const fields = {enforceSetupCap:true,type:$('flowType').value,platform:accountProfiles.find(a=>a.id===accountField.value)?.platform,equity:read('flowEquity'),room:read('flowRoom'),tier:$('flowTier').value,percent:read('flowPct'),reserve:read('flowReserve'),committedRisk:read('flowCommitted'),
-    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),leverage:read('flowLeverage'),freeMargin:read('flowFreeMargin'),checkQty:read('flowCheckQty'),buyingPower:read('flowCash'),verifiedAt:flowVerifiedAt,verifiedCosts:flowVerifiedAt?executionCostSnapshot(flowCosts()):undefined,noDailyLimit:$('flowNoDaily').checked};
+  const selectedProfile=accountProfiles.find(a=>a.id===accountField.value);
+  const fields = {enforceSetupCap:true,type:$('flowType').value,platform:selectedProfile?.platform,profileLimits:selectedProfile,equity:read('flowEquity'),room:read('flowRoom'),tier:$('flowTier').value,percent:read('flowPct'),reserve:read('flowReserve'),committedRisk:read('flowCommitted'),
+    dollars:read('flowDollars'),goal:read('flowGoal'),daily:read('flowDaily'),maxQty:read('flowMaxQty'),maxMiniQuantity:read('flowMaxMinis'),maxMicroQuantity:read('flowMaxMicros'),leverage:read('flowLeverage'),freeMargin:read('flowFreeMargin'),checkQty:read('flowCheckQty'),buyingPower:read('flowCash'),verifiedAt:flowVerifiedAt,verifiedCosts:flowVerifiedAt?executionCostSnapshot(flowCosts()):undefined,noDailyLimit:$('flowNoDaily').checked};
   const levels = {entry:read('rrEntry'),stop:read('rrStop'),target:read('rrTarget'),direction:$('rrSide').value};
   const picked = currentInstrument();
   const report = planSize(fields,levels,picked,flowCosts());
@@ -272,7 +273,7 @@ accountField.addEventListener('change',()=>{
   if(!a){renderSize();return;}
   $('flowType').value=a.stage==='personal'?'personal':a.platform==='futures'||a.platform==='forex'||a.platform==='custom'?'prop':'perp';
   for (const [id,value] of Object.entries({
-    flowEquity:a.equity,flowRoom:Math.max(0,a.room),flowReserve:a.reserve,flowCommitted:a.committed,flowDaily:a.daily,flowMaxQty:a.maxQuantity,
+    flowEquity:a.equity,flowRoom:Math.max(0,a.room),flowReserve:a.reserve,flowCommitted:a.committed,flowDaily:a.daily,flowMaxQty:a.maxQuantity,flowMaxMinis:a.maxMiniQuantity,flowMaxMicros:a.maxMicroQuantity,
     flowLeverage:null,flowFreeMargin:null,flowCheckQty:null,flowCash:null
   })) $(id).value=value??'';
   $('flowAccountStatus').textContent='Loaded a snapshot of '+a.name+'. Check limits and select the exact instrument you trade.';

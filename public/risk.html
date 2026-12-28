@@ -198,6 +198,8 @@
               <div class="field"><label for="flowDaily">Daily loss room remaining (USD)</label><input id="flowDaily" type="number" min="0" step="any" inputmode="decimal"><small>Use what remains after existing exposure, not the original daily limit.</small></div>
               <div class="field"><label for="flowCheckQty">Check a planned or filled size (optional, native quantity)</label><input id="flowCheckQty" type="number" min="0" step="any" inputmode="decimal"><small>Shows what this size would risk without treating it as approved.</small></div>
               <div class="field"><label for="flowMaxQty">Maximum quantity (native units)</label><input id="flowMaxQty" type="number" min="0" step="any" inputmode="decimal"></div>
+              <div class="field"><label for="flowMaxMinis">Futures mini / standard cap (optional)</label><input id="flowMaxMinis" type="number" min="0" step="1" inputmode="numeric"></div>
+              <div class="field"><label for="flowMaxMicros">Futures micro cap (optional)</label><input id="flowMaxMicros" type="number" min="0" step="1" inputmode="numeric"><small>Both class limits are needed if either is set. Enter remaining caps after existing exposure. A native cap still applies if tighter. Saved profile limits cannot be raised in this ticket.</small></div>
               <div class="field"><label for="flowSlip">Slippage (ticks)</label><input id="flowSlip" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowSpread">Spread (ticks)</label><input id="flowSpread" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="flowFee">Round-trip fee per unit (USD)</label><input id="flowFee" type="number" min="0" step="any" inputmode="decimal"></div>
@@ -346,6 +348,10 @@
           <p class="micro-note" id="dailyRule"></p>
           <a class="link-button" id="dailySource" target="_blank" rel="noopener noreferrer" hidden>Published daily loss rules</a>
           <div class="field-row"><div class="field"><label id="accountQuantityLabel" for="maxQuantity">Account max quantity</label><input type="number" id="maxQuantity" step="any" min="0" inputmode="decimal" placeholder="Not set"/></div><div class="field"><label for="riskPercent">Risk fraction <span>% of usable room</span></label><input type="number" id="riskPercent" step="0.5" min="0.01" max="100" inputmode="decimal"/></div></div>
+          <div id="futuresClassCaps" hidden>
+            <div class="field-row"><div class="field"><label for="maxMiniQuantity">Mini / standard cap</label><input type="number" id="maxMiniQuantity" min="0" step="1" inputmode="numeric" placeholder="Not set"/></div><div class="field"><label for="maxMicroQuantity">Micro cap</label><input type="number" id="maxMicroQuantity" min="0" step="1" inputmode="numeric" placeholder="Not set"/></div></div>
+            <p class="micro-note">Enter both whole-contract limits; account for open/working orders and mixed-product exposure under your firm's rules. 0 blocks that class. The legacy native cap above, if set, still imposes a tighter limit. Leave both blank to keep only the native cap.</p>
+          </div>
           <div class="check-row"><input type="checkbox" id="accountVerified"/><label for="accountVerified">I checked this account's live floor, daily limits and position caps on my platform.</label></div>
           <div class="footnote" id="accountNote">Profiles are examples. Update the actual floor after every relevant equity or trailing-drawdown change.</div>
           <a id="accountReference" class="link-button" target="_blank" rel="noopener noreferrer" hidden>Firm program details</a>

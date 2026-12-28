@@ -207,11 +207,14 @@ function readRow(row, state) {
   const profileId = input(row, 'profile').value;
   const instrument = state.rules;
   const vest = instrument?.platform === 'vest';
+  const profile=getProfile(profileId);
   return {
     key: profileId === 'manual' ? `${instrument?.platform}:${name.toLowerCase()}` : `profile:${profileId}`,
     name, instrument: instrument && { ...instrument, quoteToUSD: vest ? value('conversion') : 1 },
     equity: value('equity'), closedEquity: value('closedEquity'), floor: value('floor'), reserve: value('reserve') ?? 0,
     riskFraction: value('riskPercent') / 100, dailyRemaining: value('dailyRemaining'), maxQuantity: value('maxQuantity'),
+    maxMiniQuantity:profile?.maxMiniQuantity,maxMicroQuantity:profile?.maxMicroQuantity,
+    profileMaxQuantity:profile?.maxMiniQuantity!=null||profile?.maxMicroQuantity!=null?profile?.maxQuantity:undefined,
     existingSide: input(row, 'existingSide').value, existingQuantity: value('existingQuantity') ?? 0,
     averageEntry: value('averageEntry'), mark: value('mark'), entry: value('entry'), stop: value('stop'), target: value('target'),
     feeRate: vest ? value('feePercent') / 100 : 0, feePerUnit: vest ? 0 : value('feePerUnit') ?? 0,
